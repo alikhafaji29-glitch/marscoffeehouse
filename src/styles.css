@@ -2402,3 +2402,8 @@ body.ph-on .band-pill, body.ph-on .header-order-in { display: none; }
 @media (max-width: 767px) {
   .home-show-all { max-width: 22rem; margin: 0.4rem auto 0.6rem; }
 }
+
+/* Christmas and New Year decorations on the first screen (owner, 2026-12-02): the lights across the top (the picture is
+   the screen's width on a phone, its bulbs on the left two thirds), the gift at the bottom corner of the first screen */
+.festive-lights { position: absolute; top: 0; left: 0; width: 100vw; max-width: 560px; height: auto; z-index: 5; pointer-events: none; user-select: none; }
+.festive-gift { position: absolute; top: 100svh; right: 0; width: 24vw; max-width: 190px; min-width: 96px; height: auto; transform: translateY(-100%); z-index: 1; pointer-events: none; user-select: none; }

@@ -24,6 +24,10 @@ import { Logo } from './Header'
 import { useS } from '../staff/strings'
 import { iqd } from '../account'
 
+// the season's decorations (lights and gift) show until this day, Iraq time
+const FESTIVE_UNTIL = '2027-01-07'
+const festive = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10) <= FESTIVE_UNTIL
+
 // Build Your Drink card photo: a finished iced build in the Mars cup (the builder's last frame)
 const BUILD_PHOTO = '/assets/featured/build.jpg'
 
@@ -232,6 +236,16 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
 
   return (
     <div className={'deck' + (hero ? '' : ' no-hero')} id="top">
+      {/* Christmas and New Year (owner, 2026-12-02: "add them to website, the website should look like this"): a string
+          of lights across the top of the first screen and a gift at its bottom corner. Pictures only (no clicks), and
+          they come off by themselves after FESTIVE_UNTIL. They sit behind the words (owner: "the light is in front of
+          'it is a great day for positive energy'"): before the order band and the first slide, on a lower layer. */}
+      {hero && festive() && (
+        <>
+          <img className="festive-lights" src="/assets/art/drops.png" alt="" aria-hidden="true" draggable={false} />
+          <img className="festive-gift" src="/assets/art/gift.png" alt="" aria-hidden="true" draggable={false} />
+        </>
+      )}
       {/* 1. Order band under the header, like Starbucks (owner, 2026-09-25): a line and an Order now pill that opens the menu */}
       <div className="order-band">
         <p>{t('greatDay')}</p>
