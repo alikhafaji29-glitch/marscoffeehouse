@@ -12,6 +12,7 @@ import { branchCats, nameOf, useMenuVersion } from '../menuAdmin'
 import { Analytics } from './Analytics'
 import { Deliveries } from './Deliveries'
 import { SmartReport } from './SmartReport'
+import { Reports } from './Reports'
 import { Category, ItemEditor, NewCategory, NewItem } from './Catalog'
 import { Branches } from './Branches'
 import { Events } from './Events'
@@ -46,6 +47,7 @@ const MAIN: { id: string; key: SKey; icon: () => ReactNode }[] = [
   { id: 'orders', key: 'navOrders', icon: I.orders },
   { id: 'analytics', key: 'navAnalytics', icon: I.analytics },
   { id: 'smart', key: 'navSmart', icon: I.people }, // customers by what they order and when (owner, 2026-11-23); managers only
+  { id: 'reports', key: 'navReports', icon: I.download }, // the weekly and monthly PDFs to download (owner, 2026-12-02); managers only
   { id: 'deliveries', key: 'navDeliveries', icon: I.bike }, // what each delivery company owes Mars and keeps (2026-10-28)
   { id: 'events', key: 'navEvents', icon: I.events },
   { id: 'offers', key: 'navOffers', icon: I.offers },
@@ -291,6 +293,7 @@ export function StaffScreen() {
         {kind === 'orders' ? <Orders orders={orders} live={backendOn} />
           : kind === 'analytics' ? <Analytics orders={orders} key={data.branch} />
           : kind === 'smart' ? <SmartReport orders={all} owner={owner} key={data.branch} />
+          : kind === 'reports' ? <Reports branch={data.branch} key={data.branch} />
           : kind === 'deliveries' ? <Deliveries orders={orders} key={data.branch} />
             : kind === 'events' ? <Events />
               : kind === 'offers' ? <Offers />

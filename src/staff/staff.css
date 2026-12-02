@@ -489,3 +489,9 @@ button.d-chip.on { background: var(--d-ink); color: #fff; }
 .sr-table td a { color: inherit; }
 .sr-more { margin-top: 0.8rem; }
 @media (max-width: 560px) { .sr-grid .d-field.wide, .sr-items, .sr-days { grid-column: auto; } }
+
+/* Reports: the weekly and monthly PDFs to download (2026-12-02) */
+.rep-list { list-style: none; margin: 0; padding: 0; }
+.rep-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--d-line, rgba(3, 30, 70, 0.1)); }
+.rep-list li:last-child { border-bottom: 0; }
+.rep-list li small { flex-basis: 100%; }
