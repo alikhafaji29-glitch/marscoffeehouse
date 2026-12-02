@@ -260,6 +260,20 @@ export async function sendWhatsApp(orderUid: string, to: string, text: string, l
   return (data as WaResult) ?? { ok: false, reason: 'unreachable' }
 }
 
+/** a weekly or monthly report of one branch, built again by the server (edge function report-pdf, 2026-12-02); managers only */
+export type ReportResult = { ok: boolean; file?: string; pdf?: string; reason?: string; message?: string }
+export async function reportPdf(kind: 'weekly' | 'monthly', end: string, branch: string): Promise<ReportResult> {
+  const sb = backendOn ? await getClient() : null
+  if (!sb) return { ok: false, reason: 'no_backend' }
+  const { data, error } = await sb.functions.invoke('report-pdf', { body: { kind, end, branch } })
+  if (error) {
+    // a refusal comes back as an error with the server's answer in it
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+    return { ok: false, reason: (body as { reason?: string } | null)?.reason ?? 'unreachable', message: error.message }
+  }
+  return (data as ReportResult) ?? { ok: false, reason: 'unreachable' }
+}
+
 /** one company's statement from the server, the same PDF as the midnight one ('' = no company; 2026-11-03): the file, or sent to the owner */
 export type StatementResult = { ok: boolean; file?: string; pdf?: string; sent?: boolean; reason?: string; message?: string }
 export async function companyStatement(branch: string, from: string, to: string, company: string, send: boolean, phone = ''): Promise<StatementResult> {
