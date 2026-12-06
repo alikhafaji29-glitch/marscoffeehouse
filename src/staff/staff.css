@@ -292,6 +292,8 @@ button.d-chip.ghost svg { width: 14px; height: 14px; }
 .dash .sm-row:not(.out) { border-inline-start-color: transparent; }
 .dash .sm-cat h2 { font-family: inherit; font-weight: 700; }
 .dash .sm-row.off { opacity: 0.55; background: #f3f5f8; }
+.dash .sm-hide { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.2rem; font-size: 0.78rem; color: var(--d-mute); cursor: pointer; }
+.dash .sm-hide input { width: 1rem; height: 1rem; accent-color: #b3261e; margin: 0; }
 .dash .sm-row.off .sm-name small { color: var(--d-mute); }
 .dash .staff-counts button { border-radius: 1rem; }
 

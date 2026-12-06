@@ -5,7 +5,7 @@ import { iqd } from '../account'
 import { backendOn } from '../backend'
 import { ALL_ITEMS as ALL, MENU } from '../menu'
 import type { Badge, MenuItem } from '../menu'
-import { addCategory, addItem, basePrice, branchCats, canReset, catKind, editCategory, moveCategory, isAddedCat, isChanged, itemState, menuSaveFailed, moveItem, moveToCategory, nameOf, outCount, removeCategory, removeItem, removePhoto, uploadPhoto, resetMenu, resetPrice, saveItem, setOut, setPrice, useMenuVersion, photoOf, photoStyle, fitStyle } from '../menuAdmin'
+import { addCategory, addItem, basePrice, branchCats, canReset, catKind, editCategory, moveCategory, isAddedCat, isChanged, itemState, menuSaveFailed, moveItem, moveToCategory, nameOf, outCount, notSold, setHideOut, removeCategory, removeItem, removePhoto, uploadPhoto, resetMenu, resetPrice, saveItem, setOut, setPrice, useMenuVersion, photoOf, photoStyle, fitStyle } from '../menuAdmin'
 import type { PhotoFit } from '../menuAdmin'
 import { addonItems, flavourList, optsOf } from '../customize'
 import type { ItemOpts } from '../menu'
@@ -65,7 +65,7 @@ function Row({ item, onEdit, move }: { item: MenuItem; onEdit: () => void; move?
   const shown = nameOf(item.name, 'en') // as the branch writes it
   const label = t('staffPriceOf').replace('{item}', shown)
   // the branch does not sell it: named, greyed, nothing to change here (Edit Item can put it back when the branch has it)
-  if (item.hidden) {
+  if (notSold(item)) {
     return (
       <li className="sm-row off">
         <Thumb name={item.name} />
@@ -83,6 +83,7 @@ function Row({ item, onEdit, move }: { item: MenuItem; onEdit: () => void; move?
       <Thumb name={item.name} />
       <div className="sm-name">
         <b>{shown}{item.badge &&<em className={'d-tag ' + item.badge}>{s(TAGS.find((x) => x.id === item.badge)!.key)}</em>}</b>
+        {item.soldOut && <label className="sm-hide"><input type="checkbox" checked={!!item.offMenu} onChange={(e) => setHideOut(item.name, e.target.checked)} /> {s('hideOut')}</label>}
         {changed && <small>{t('staffWas').replace('{p}', baseText)} · <button type="button" className="sm-reset" onClick={() => resetPrice(item.name)}>{t('staffReset')}</button></small>}
       </div>
       <div className={'sm-prices' + (changed ? ' changed' : '')}>
@@ -117,7 +118,7 @@ export function Category({ id, go }: { id: string; go: (page: string) => void })
   const query = q.trim().toLowerCase()
   const mine = { drink: branchCats('drink'), food: branchCats('food') }
   const cats = MENU.filter((c) => (id === 'all' ? mine.drink.includes(c.id) || mine.food.includes(c.id) : c.id === id))
-    .map((c) => ({ id: c.id, items: c.items.filter((i) => (!query || i.name.toLowerCase().includes(query) || nameOf(i.name, 'en').toLowerCase().includes(query)) && (!onlyOut || (i.soldOut && !i.hidden))) }))
+    .map((c) => ({ id: c.id, items: c.items.filter((i) => (!query || i.name.toLowerCase().includes(query) || nameOf(i.name, 'en').toLowerCase().includes(query)) && (!onlyOut || (i.soldOut && !notSold(i)))) }))
     .filter((c) => c.items.length)
   const filtered = !!query || onlyOut
   const reset = () => { if (!sure) { setSure(true); return } resetMenu(); setSure(false); setOnlyOut(false) }
@@ -162,7 +163,7 @@ export function Category({ id, go }: { id: string; go: (page: string) => void })
           )}
           <ul>{c.items.map((it) => {
             // the order can be changed on a category's own page, with the whole list in view
-            const sold = c.items.filter((x) => !x.hidden)
+            const sold = c.items.filter((x) => !notSold(x))
             const at = sold.indexOf(it)
             return <Row key={it.name} item={it} onEdit={() => go('item:' + it.name)} move={id !== 'all' && !filtered && at >= 0 && sold.length > 1 ? { up: at > 0, down: at < sold.length - 1 } : undefined} />
           })}</ul>

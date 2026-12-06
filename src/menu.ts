@@ -16,6 +16,7 @@ export interface MenuItem {
   badge?: Badge
   soldOut?: boolean // set by staff (menuAdmin.ts)
   hidden?: boolean // this branch does not sell it (menuAdmin.ts): left out of the menu, the picks and the combos
+  offMenu?: boolean // sold out and hidden from customers by staff (2026-12-07); `hidden` is set too, so customers never see it, but staff still do
   flavorExtra?: Record<string, number> // what a flavour adds to the price, when it adds anything (menuAdmin.ts)
   flavors?: string[] // e.g. Vanilla, Hazelnut… for Latte with Flavor; Plain, Medium, Sweet for Turkish Coffee (menuAdmin.ts)
   opts?: ItemOpts // what else it offers, as staff chose (menuAdmin.ts); missing = the rules in customize.ts
