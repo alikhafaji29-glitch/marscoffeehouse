@@ -57,6 +57,9 @@ export interface OfferGroup { id: string; label: L3; pick: number; mode: 'cats' 
 export interface Offer {
   id: string; name: L3; slug: string; price: number; start: string; end: string // HH:MM, local time, daily
   freeDelivery: boolean; feeOn: boolean; fee: number; sizes: boolean; sub: L3; fine: L3; groups: OfferGroup[]; active: boolean
+  // with sizes on: what each size up costs on top of the combo price (owner, 2026-12-06: "plus size for positive hours, the
+  // default is 14 oz, if customer chooses 18 oz, 1000+ IQD will be added"); 0 or missing = a free upgrade, as before
+  sizeUp?: number
 }
 export interface Ingredient { id: string; name: string; unit: string; cost: number; stock: number; low: number }
 export type Recipe = { ing: string; qty: number }[]

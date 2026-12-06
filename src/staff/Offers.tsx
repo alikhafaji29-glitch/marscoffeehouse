@@ -60,6 +60,7 @@ function OfferEditor({ offer, isNew, onClose }: { offer: Offer; isNew: boolean; 
         <Switch on={d.sizes} onChange={(v) => setD({ ...d, sizes: v })} label={s('chooseSize')} />
         <div><b>{s('chooseSize')}</b><small>{s('chooseSizeHint')}</small></div>
       </div>
+      {d.sizes && <Field label={s('sizeUpIqd')}><input inputMode="numeric" dir="ltr" placeholder="1000" value={d.sizeUp || ''} onChange={(e) => setD({ ...d, sizeUp: Number(e.target.value.replace(/[^\d]/g, '')) })} /></Field>}
       <p className="d-form-title">{s('subheadline')}</p>
       <L3Fields label={s('subcopy')} value={d.sub} onChange={(sub) => setD({ ...d, sub })} />
       <p className="d-form-title">{s('finePrint')}</p>

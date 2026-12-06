@@ -42,7 +42,7 @@ export function ItemScreen({ item, gift = false, deal, onClose, onAdded }: { ite
   const [sizeIdx, setSizeIdx] = useState(0)
   const [qty, setQty] = useState(1)
   useMenuVersion()
-  const groups = groupsFor(item, lang) // the item's flavours and the branch's add-ons (customize.ts)
+  const groups = groupsFor(item, lang, dual ? sizeIdx : 0) // the item's flavours and the branch's add-ons (customize.ts); decaf costs more on a bigger size
   const [picks, setPicks] = useState<Picks>(() => defaultPicks(groups))
   const [open, setOpen] = useState<Record<string, boolean>>({ flavor: true })
   const [scrolled, setScrolled] = useState(false)
