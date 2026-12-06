@@ -3,7 +3,7 @@ import { useLang } from '../i18n'
 import { iqd } from '../account'
 import { ALL_ITEMS as ITEMS } from '../menu'
 import type { MenuItem } from '../menu'
-import { useMenuVersion } from '../menuAdmin'
+import { notSold, useMenuVersion } from '../menuAdmin'
 import { categoryOf } from '../menuMeta'
 import { catLabel } from '../components/MenuSection'
 import { Thumb } from './Catalog'
@@ -114,7 +114,7 @@ export function Warehouse() {
   const [filter, setFilter] = useState<'all' | 'costed' | 'not' | 'low'>('all')
   const [recipe, setRecipe] = useState<MenuItem | null>(null)
   // the branch's own items only
-  const rows = ITEMS.filter((it) => !it.hidden).map((it) => { const cost = costOf(it.name, data); return { it, cost, margin: cost === null ? null : marginOf(it, cost) } })
+  const rows = ITEMS.filter((it) => !notSold(it)).map((it) => { const cost = costOf(it.name, data); return { it, cost, margin: cost === null ? null : marginOf(it, cost) } })
   const costed = rows.filter((r) => r.cost !== null)
   const low = costed.filter((r) => r.margin! < LOW_MARGIN)
   const lowStock = data.ingredients.filter((i) => i.low > 0 && i.stock <= i.low)

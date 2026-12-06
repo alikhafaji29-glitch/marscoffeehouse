@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ALL_ITEMS } from '../menu'
 import { flavourList, optsOf } from '../customize'
-import { saveItem, useMenuVersion } from '../menuAdmin'
+import { notSold, saveItem, useMenuVersion } from '../menuAdmin'
 import { branchName, settingsFor, update, useStaff } from './store'
 import type { FlavourDef } from './store'
 import { useS } from './strings'
@@ -22,7 +22,7 @@ export function Flavours() {
   const [sure, setSure] = useState('')
   const save = (next: FlavourDef[]) => update((st) => ({ settings: { ...st.settings, [st.branch]: { ...settingsFor(st.branch), flavours: next } } }))
   const edit = (id: string, p: Partial<FlavourDef>) => save(list.map((f) => (f.id === id ? { ...f, ...p } : f)))
-  const usedBy = (id: string) => ALL_ITEMS.filter((i) => !i.hidden && ((i.flavors ?? []).includes(id) || optsOf(i).pumps.includes(id)))
+  const usedBy = (id: string) => ALL_ITEMS.filter((i) => !notSold(i) && ((i.flavors ?? []).includes(id) || optsOf(i).pumps.includes(id)))
   const add = () => {
     const n = fresh.trim().replace(/\s+/g, ' ').slice(0, 30)
     if (!n || list.some((f) => f.id.toLowerCase() === n.toLowerCase() || f.name.en.toLowerCase() === n.toLowerCase())) return

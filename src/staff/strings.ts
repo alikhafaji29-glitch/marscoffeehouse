@@ -276,6 +276,7 @@ const S = {
   nutritionPerSize: ['Nutrition per Size', 'القيم الغذائية لكل حجم', 'بەهای خۆراکی بۆ هەر قەبارەیەک'],
   nutritionHint: ['Filled-in values show on the item page under the description. Leave a field empty to hide it.', 'القيم المُدخلة تظهر في صفحة الصنف تحت الوصف. اترك الحقل فارغاً لإخفائه.', 'ئەو بەهایانەی پڕکراونەتەوە لە پەڕەی بابەتەکە لەژێر وەسفەکە دەردەکەون. خانەکە بەتاڵ بهێڵەرەوە بۆ شاردنەوەی.'],
   notSoldHere: ['Not sold at this branch', 'لا يُباع في هذا الفرع', 'لەم لقەدا نافرۆشرێت'],
+  hideOut: ['Hide from customers until it is back', 'إخفاؤه عن الزبائن حتى يتوفر', 'شاردنەوەی لە کڕیاران تا دەگەڕێتەوە'],
   notOnBranch: ['{branch} does not have this item on its menu.', 'هذا الصنف غير موجود في قائمة {branch}.', 'ئەم بابەتە لە مینیوی {branch} نییە.'],
   soldHere: ['Sold at this branch', 'يُباع في هذا الفرع', 'لەم لقەدا دەفرۆشرێت'],
   soldHereHint: ['Switch off to take the item off this branch\'s menu altogether.', 'أوقفه لإزالة الصنف من قائمة هذا الفرع تماماً.', 'بیکوژێنەوە بۆ لابردنی بابەتەکە لە مینیوی ئەم لقە بە تەواوی.'],
