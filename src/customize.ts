@@ -73,11 +73,13 @@ const NOT_ADDONS = ['Add Flavors', 'Skimmed Milk', 'Free Lactose', 'Decaf coffee
 /* Decaf (owner, 2026-12-06: "add decaf for items that contains coffee, if the customer chooses decaf for small size, 500+
  * IQD will be added, for large size 1000+"): Regular / Decaf on the espresso drinks (the ones whose recipe has espresso
  * beans: the milk coffees, the iced coffees, Americano, Espresso, Doppio, Filter Coffee, Cold Brew, and the Signature
- * lattes), offered where the branch sells its "Decaf coffee" add-on and has it in stock. A one-size drink is small. */
+ * coffees), offered where the branch sells its "Decaf coffee" add-on and has it in stock. A one-size drink is small. */
 const DECAF_SMALL = 500, DECAF_LARGE = 1000
-const BLACK_ESPRESSO = ['Americano', 'Iced Americano', 'Espresso', 'Espresso Doppio', 'Filter Coffee', 'Cold Brew']
+// 2026-12-07 (owner: "add the decaf option in the regular menu", Erbil): every Signature coffee (Dark Chocolate Hazelnut,
+// Honey Pumpkin Spice, the hot brûlée as well) and the aerated espresso (aercano) too
+const BLACK_ESPRESSO = ['americano', 'iced americano', 'espresso', 'espresso doppio', 'filter coffee', 'cold brew', 'aercano']
 export const hasCoffee = (name: string, cat: string) =>
-  !/karak|turkish|matcha|chai/i.test(name) && (['coffeeMilk', 'coldCoffee'].includes(cat) || BLACK_ESPRESSO.includes(name) || (/signature/i.test(cat) && /latte|brul/i.test(name)))
+  !/karak|turkish|matcha|chai/i.test(name) && (['coffeeMilk', 'coldCoffee'].includes(cat) || BLACK_ESPRESSO.includes(name.trim().toLowerCase()) || /signature/i.test(cat))
 export const decafPrice = (sizeIdx: number) => (sizeIdx > 0 ? DECAF_LARGE : DECAF_SMALL)
 const ADDON_WORDS: Record<string, string> = { 'Espresso Shot': 'Extra espresso shot', 'Whipped Cream': 'Whipped cream', 'Cold Foam': 'Cold foam' }
 /** the Add-ons category's items that can be offered on an item (the branch's own; any new one staff add there too) */
