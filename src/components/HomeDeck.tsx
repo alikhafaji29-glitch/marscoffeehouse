@@ -89,7 +89,7 @@ const PRODUCTS: { key: TKey; price: number; img: string; bg: string }[] = [
 /* Positive Hours background: the owner's reel clips, one after another, crossfaded, muted, looping.
  * Two stacked <video>s: while one plays, the other is loaded with the next clip. Phones get the
  * portrait crops, wide screens the full-frame versions; reduced motion keeps the photo.
- * Since 2026-10-22 one reel (owner's IMG_0019: the Mars bag, sandwiches and iced drinks at the table);
+ * Since 2026-12-06 one reel (owner's "ساندويش حلوم مينا": the Mars bag, a halloumi sandwich and an iced coffee outside);
  * the wide cut is the portrait reel centred over a blurred copy of itself. */
 const HOURS_CLIPS_PHONE = ['/assets/featured/hours-reel.mp4']
 const HOURS_CLIPS_WIDE = ['/assets/featured/hours-reel-wide.mp4']
