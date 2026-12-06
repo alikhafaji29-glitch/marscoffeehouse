@@ -203,9 +203,10 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
   const stepLabel = (x: { k: number; i: number }) => (count > 1 ? `${s('comboN', { n: x.k + 1 })} · ${label(groups[x.i].g)}` : label(groups[x.i].g))
   const sizeOf = (k: number, it: MenuItem) => (it.sizes ? it.sizes[offer.sizes ? sizes[kk(k, it.name)] ?? 0 : 0] : undefined)
   // a line the staff read: the item first (Analytics counts by it), the combo before the quantity when there are several
-  const optsOf = (k: number, it: MenuItem): { groups: CustGroup[]; picks: Picks } => { const groups = groupsFor(it, 'en'); return { groups, picks: custom[kk(k, it.name)] ?? defaultPicks(groups) } }
+  const zi = (k: number, it: MenuItem) => (offer.sizes && it.sizes ? sizes[kk(k, it.name)] ?? 0 : 0) // the size chosen, for the decaf's price
+  const optsOf = (k: number, it: MenuItem): { groups: CustGroup[]; picks: Picks } => { const groups = groupsFor(it, 'en', zi(k, it)); return { groups, picks: custom[kk(k, it.name)] ?? defaultPicks(groups) } }
   // the choices made on a combo drink, in the customer's language, for the details' list
-  const choiceWords = (k: number, it: MenuItem) => { const gs = groupsFor(it, lang); const pk = custom[kk(k, it.name)] ?? defaultPicks(gs); return gs.flatMap((g) => g.options.filter((o) => pk[g.id]?.includes(o.id) && (g.always || o.id !== g.defaultId)).map((o) => { const n = timesPicked(pk, g, o.id); return o.label + (g.kind === 'count' && n > 1 ? ` ×${n}` : '') })).join(', ') }
+  const choiceWords = (k: number, it: MenuItem) => { const gs = groupsFor(it, lang, zi(k, it)); const pk = custom[kk(k, it.name)] ?? defaultPicks(gs); return gs.flatMap((g) => g.options.filter((o) => pk[g.id]?.includes(o.id) && (g.always || o.id !== g.defaultId)).map((o) => { const n = timesPicked(pk, g, o.id); return o.label + (g.kind === 'count' && n > 1 ? ` ×${n}` : '') })).join(', ') }
   const lineOf = (k: number, n: string) => { const it = ALL.find((i) => i.name === n); const z = it && sizeOf(k, it); const o = it && optsOf(k, it); const words = o ? summary(o.picks, o.groups) : []; return `${n}${z ? ` (${z})` : ''}${words.length ? ` · ${words.join(', ')}` : ''}${count > 1 || more.length ? ` · Combo ${k + 1}` : ''} ×1` }
   const lines = [...pickSteps.flatMap((x) => chosen(x.k, groups[x.i].g.id).map((n) => lineOf(x.k, n))), ...more.map((m) => `${m.name}${m.size ? ` (${m.size})` : ''} ×${m.qty}`)]
   const moreCost = more.reduce((n, m) => n + m.price * m.qty, 0)
@@ -225,7 +226,10 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
     : (moreSections.find((c) => c.cat === moreCat) ?? moreSections[0])?.items ?? []
   // a picked item's choices: the ones made, else its defaults; their extra cost on top of the combo price
   const extraCost = pickSteps.reduce((n, x) => n + chosen(x.k, groups[x.i].g.id).reduce((m, name) => { const it = ALL.find((i) => i.name === name); if (!it) return m; const o = optsOf(x.k, it); return m + extras(o.picks, o.groups) }, 0), 0)
-  const total = offer.price * count + extraCost + moreCost + fee // the service fee is per order, not per combo
+  // a bigger size (owner, 2026-12-06): each size up adds the offer's sizeUp (18 oz on a 14 oz default = +1,000)
+  const up = offer.sizes ? offer.sizeUp ?? 0 : 0
+  const sizeCost = !up ? 0 : pickSteps.reduce((n, x) => n + chosen(x.k, groups[x.i].g.id).reduce((m, name) => { const it = ALL.find((i) => i.name === name); return m + (it?.sizes ? (sizes[kk(x.k, name)] ?? 0) * up : 0) }, 0), 0)
+  const total = offer.price * count + extraCost + sizeCost + moreCost + fee // the service fee is per order, not per combo
   const setCountTo = (n: number) => {
     const c = Math.min(MAX_COMBOS, Math.max(1, n))
     setCount(c)
@@ -401,10 +405,10 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
                           </button>
                           {on && offer.sizes && it.sizes && (
                             <div className="combo-sizes" role="radiogroup" aria-label={t('size')}>
-                              {it.sizes.map((z, i) => <button key={z} type="button" role="radio" aria-checked={(sizes[kk(ck, it.name)] ?? 0) === i} className={(sizes[kk(ck, it.name)] ?? 0) === i ? 'on' : ''} onClick={() => setSizes({ ...sizes, [kk(ck, it.name)]: i })} dir="ltr">{z}</button>)}
+                              {it.sizes.map((z, i) => <button key={z} type="button" role="radio" aria-checked={(sizes[kk(ck, it.name)] ?? 0) === i} className={(sizes[kk(ck, it.name)] ?? 0) === i ? 'on' : ''} onClick={() => setSizes({ ...sizes, [kk(ck, it.name)]: i })} dir="ltr">{z}{up && i > 0 ? ` +${iqd(i * up)}` : ''}</button>)}
                             </div>
                           )}
-                          {on && <ComboChoices groups={groupsFor(it, lang)} picks={custom[kk(ck, it.name)]} onChange={(p) => setCustom({ ...custom, [kk(ck, it.name)]: p })} />}
+                          {on && <ComboChoices groups={groupsFor(it, lang, zi(ck, it))} picks={custom[kk(ck, it.name)]} onChange={(p) => setCustom({ ...custom, [kk(ck, it.name)]: p })} />}
                         </div>
                       )
                     })}
@@ -508,6 +512,7 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
               </div>
               <dl className="combo-bill">
                 <div><dt>{title}{count > 1 && <span dir="ltr"> × {count}</span>}</dt><dd dir="ltr">{iqd(offer.price * count)} IQD</dd></div>
+                {sizeCost > 0 && <div><dt>{s('comboBigger')}</dt><dd dir="ltr">{iqd(sizeCost)} IQD</dd></div>}
                 {extraCost > 0 && <div><dt>{s('comboExtras')}</dt><dd dir="ltr">{iqd(extraCost)} IQD</dd></div>}
                 {moreCost > 0 && <div><dt>{s('comboMoreHead')}</dt><dd dir="ltr">{iqd(moreCost)} IQD</dd></div>}
                 {fee > 0 && <div><dt>{s('serviceFee')}</dt><dd dir="ltr">{iqd(fee)} IQD</dd></div>}

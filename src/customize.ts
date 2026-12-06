@@ -55,6 +55,7 @@ const WORDS: Record<string, [string, string]> = { // English -> [Arabic, Kurdish
   'Extra flavour pump': ['مضخة نكهة إضافية', 'پەمپی تامی زیادە'], // was "Flavour pumps" (owner, 2026-10-27: "rename it to extra flavour pump")
   'Add-ons': ['إضافات', 'زیادەکان'],
   'Extra espresso shot': ['شوت إسبريسو إضافي', 'شۆتی ئێسپرێسۆی زیادە'], 'Whipped cream': ['كريمة مخفوقة', 'کرێمی کوتراو'], 'Cold foam': ['رغوة باردة', 'کەفی سارد'],
+  'Coffee': ['القهوة', 'قاوە'], 'Regular': ['عادي', 'ئاسایی'], 'Decaf': ['منزوع الكافيين', 'بێ کافایین'],
 }
 const word = (s: string, lang: Lang) => (lang === 'en' ? s : WORDS[s]?.[lang === 'ar' ? 0 : 1] ?? s)
 
@@ -67,7 +68,17 @@ const madeWithMilk = (item: MenuItem) => (MILK_CATS.includes(categoryOf(item.nam
 /** a milk add-on of the branch being looked at: its price, or undefined when the branch does not sell it now */
 const addOn = (name: string) => { const it = ALL_ITEMS.find((i) => i.name === name); return it && !it.hidden && !it.soldOut ? (Array.isArray(it.price) ? it.price[0] : it.price) : undefined }
 
-const NOT_ADDONS = ['Add Flavors', 'Skimmed Milk', 'Free Lactose'] // offered as the pumps and the milk choice instead
+const NOT_ADDONS = ['Add Flavors', 'Skimmed Milk', 'Free Lactose', 'Decaf coffee'] // offered as the pumps, the milk and the decaf choice instead
+
+/* Decaf (owner, 2026-12-06: "add decaf for items that contains coffee, if the customer chooses decaf for small size, 500+
+ * IQD will be added, for large size 1000+"): Regular / Decaf on the espresso drinks (the ones whose recipe has espresso
+ * beans: the milk coffees, the iced coffees, Americano, Espresso, Doppio, Filter Coffee, Cold Brew, and the Signature
+ * lattes), offered where the branch sells its "Decaf coffee" add-on and has it in stock. A one-size drink is small. */
+const DECAF_SMALL = 500, DECAF_LARGE = 1000
+const BLACK_ESPRESSO = ['Americano', 'Iced Americano', 'Espresso', 'Espresso Doppio', 'Filter Coffee', 'Cold Brew']
+export const hasCoffee = (name: string, cat: string) =>
+  !/karak|turkish|matcha|chai/i.test(name) && (['coffeeMilk', 'coldCoffee'].includes(cat) || BLACK_ESPRESSO.includes(name) || (/signature/i.test(cat) && /latte|brul/i.test(name)))
+export const decafPrice = (sizeIdx: number) => (sizeIdx > 0 ? DECAF_LARGE : DECAF_SMALL)
 const ADDON_WORDS: Record<string, string> = { 'Espresso Shot': 'Extra espresso shot', 'Whipped Cream': 'Whipped cream', 'Cold Foam': 'Cold foam' }
 /** the Add-ons category's items that can be offered on an item (the branch's own; any new one staff add there too) */
 export const addonItems = (): MenuItem[] => (MENU.find((c) => c.id === 'extra')?.items ?? []).filter((i) => !i.hidden && !NOT_ADDONS.includes(i.name))
@@ -94,8 +105,9 @@ export function legacyOpts(item: MenuItem): ItemOpts {
 }
 export const optsOf = (item: MenuItem): ItemOpts => item.opts ?? legacyOpts(item)
 
-/** the choices shown on an item's page, for the branch being looked at: its flavours, and the milk for a milk drink */
-export function groupsFor(item: MenuItem, lang: Lang): CustGroup[] {
+/** the choices shown on an item's page, for the branch being looked at: its flavours, and the milk for a milk drink;
+ *  sizeIdx: the size chosen (the decaf costs more on a bigger one) */
+export function groupsFor(item: MenuItem, lang: Lang, sizeIdx = 0): CustGroup[] {
   const groups: CustGroup[] = []
   const o = optsOf(item)
   const list = new Map(flavourList().map((f) => [f.id, f]))
@@ -105,6 +117,9 @@ export function groupsFor(item: MenuItem, lang: Lang): CustGroup[] {
   const flavors = (item.flavors ?? []).filter(inStock)
   // the live site calls Turkish Coffee's Plain / Medium / Sweet "Select Type"
   if (flavors.length) groups.push({ id: 'flavor', title: word(flavors.includes('Plain') ? 'Select type' : 'Select flavor', lang), kind: 'choice', defaultId: flavors[0], always: true, options: flavors.map((f) => ({ id: f, label: label(f), line: line(f), price: item.flavorExtra?.[f] || undefined })) })
+  if (hasCoffee(item.name, categoryOf(item.name)) && addOn('Decaf coffee') !== undefined) {
+    groups.push({ id: 'decaf', title: word('Coffee', lang), kind: 'choice', defaultId: 'regular', options: [{ id: 'regular', label: word('Regular', lang), line: 'Regular' }, { id: 'decaf', label: word('Decaf', lang), line: 'Decaf', price: decafPrice(sizeIdx) }] })
+  }
   if (o.milk) {
     const skimmed = addOn('Skimmed Milk')
     const lactose = addOn('Free Lactose')
