@@ -2263,6 +2263,8 @@ label.missing input, label.missing textarea, label.missing select, .place-fields
 .fb-later, .branch-pick-close { color: var(--navy); }
 /* Positive Hours running: no Order now to the menu in the band or the header (owner, 2026-10-22; HomeDeck sets ph-on) */
 body.ph-on .band-pill, body.ph-on .header-order-in { display: none; }
+/* Kirkuk's Christmas reel playing: the same, the slide's own Order now leads (owner, 2026-12-08; HomeDeck sets xmas-on) */
+body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 /* Coffee of the day as a New this season slide (2026-10-23): the season rules above are shared; a coffee without its own
    card shows its menu photo whole on white; a sold-out coffee is dimmed and has no "+" */
 #coffee-of-the-day .season-card.menu-pic img { object-fit: contain; padding: 12% 12% 22%; }

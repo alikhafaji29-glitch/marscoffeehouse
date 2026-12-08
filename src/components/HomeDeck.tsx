@@ -172,6 +172,8 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   const lunch = FEATURES.lunchHours ? lunchClock : { active: false, text: '' } // hidden for launch (features.ts)
   const xmasClock = useCountdown(XMAS_HOURS)
   const xmas = xmasClock.active && festive() && customerBranch === XMAS_BRANCH
+  // the Christmas reel: no Order now to the menu in the band or the header either (owner, 2026-12-08), as Positive Hours
+  useEffect(() => { document.body.classList.toggle('xmas-on', xmas); return () => document.body.classList.remove('xmas-on') }, [xmas])
   const { add } = useCart()
   const [added, setAdded] = useState('')
   const [moodOpen, setMoodOpen] = useState(false)
