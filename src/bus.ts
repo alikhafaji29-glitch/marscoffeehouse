@@ -44,3 +44,21 @@ export const onOpenCombo = (fn: (offerId: string) => void) => {
   window.addEventListener('mars:combo', h)
   return () => window.removeEventListener('mars:combo', h)
 }
+
+/** The menu opened on one section (the Christmas slide's Order now → Christmas Collection, 2026-12-08). The section is
+ *  also kept until the menu reads it, for a phone where the menu screen mounts after the hash change. */
+let pendingSection = ''
+export const takeMenuSection = () => { const id = pendingSection; pendingSection = ''; return id }
+export const openMenuSection = (id: string) => {
+  pendingSection = id
+  if (location.hash !== '#menu') {
+    history.pushState(null, '', '#menu')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  }
+  setTimeout(() => window.dispatchEvent(new CustomEvent<string>('mars:menu-section', { detail: id })), 80)
+}
+export const onMenuSection = (fn: (id: string) => void) => {
+  const h = (e: Event) => { pendingSection = ''; fn((e as CustomEvent<string>).detail) }
+  window.addEventListener('mars:menu-section', h)
+  return () => window.removeEventListener('mars:menu-section', h)
+}
