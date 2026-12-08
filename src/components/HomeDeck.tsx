@@ -262,7 +262,8 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
       )}
       {/* 1. Order band under the header, like Starbucks (owner, 2026-09-25): a line and an Order now pill that opens the menu */}
       <div className="order-band">
-        <p>{t('greatDay')}</p>
+        {/* not over Kirkuk's Christmas reel (owner, 2026-12-08: "remove it when this promotion plays") */}
+        {!xmas && <p>{t('greatDay')}</p>}
         <a className="pill band-pill" href="#menu">{t('headerOrder')}</a>
       </div>
       {/* 2. Positive Hours while it runs (7:30-12:00); once it ends, Lunch Hours takes the top and Positive Hours moves under Mars Shop (owner, 2026-09-27) */}
