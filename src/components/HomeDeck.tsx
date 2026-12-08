@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { onOpenBarista, onOpenBuild, openCombo, openMenuSection } from '../bus'
+import { onOpenBarista, onOpenBuild, openCombo } from '../bus'
+import { XmasFlow } from './XmasFlow'
 import { useLang } from '../i18n'
 import type { TKey } from '../i18n'
 import { MENU } from '../menu'
@@ -23,7 +24,7 @@ import { PHOTOS } from '../photos'
 import { Logo } from './Header'
 import { useS } from '../staff/strings'
 import { iqd } from '../account'
-import { festive, XMAS_BRANCH, XMAS_CAT, XMAS_HOURS } from '../christmas'
+import { festive, XMAS_BRANCH, XMAS_HOURS } from '../christmas'
 
 // Build Your Drink card photo: a finished iced build in the Mars cup (the builder's last frame)
 const BUILD_PHOTO = '/assets/featured/build.jpg'
@@ -171,6 +172,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   const lunchClock = useCountdown(LUNCH_HOURS) // 12:00-17:00
   const lunch = FEATURES.lunchHours ? lunchClock : { active: false, text: '' } // hidden for launch (features.ts)
   const xmasClock = useCountdown(XMAS_HOURS)
+  const [xmasOpen, setXmasOpen] = useState(false) // the Christmas Collection window (XmasFlow)
   const xmas = xmasClock.active && festive() && customerBranch === XMAS_BRANCH
   // the Christmas reel: no Order now to the menu in the band or the header either (owner, 2026-12-08), as Positive Hours
   useEffect(() => { document.body.classList.toggle('xmas-on', xmas); return () => document.body.classList.remove('xmas-on') }, [xmas])
@@ -236,13 +238,13 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
       <HoursVideo poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/night-pour.jpg' : '/assets/featured/night-pour-wide.jpg'} phone={NIGHT_CLIPS_PHONE} wide={NIGHT_CLIPS_WIDE} />
     </section>
   )
-  // Kirkuk 16:00-24:00 in the season: the Christmas Collection reel; Order now opens the menu on the collection
+  // Kirkuk 16:00-24:00 in the season: the Christmas Collection reel; Order now opens the collection's window (XmasFlow)
   const xmasSlide = (
     <section key="xmas" className="slide slide-photo slide-xmas live" id="christmas" aria-label="The Christmas Collection" style={{ background: '#13285c' }}>
       <HoursVideo poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/christmas-reel.jpg' : '/assets/featured/christmas-reel-wide.jpg'} phone={XMAS_CLIPS_PHONE} wide={XMAS_CLIPS_WIDE} />
       <div className="slide-text">
         <p className="slide-sub">{t('xmasFreeDelivery')}</p>
-        <button type="button" className="pill soft" onClick={() => openMenuSection(XMAS_CAT)}>{t('orderNow')}</button>
+        <button type="button" className="pill soft" onClick={() => setXmasOpen(true)}>{t('orderNow')}</button>
       </div>
     </section>
   )
@@ -270,6 +272,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
       </div>
       {/* 2. Positive Hours while it runs (7:30-12:00); once it ends, Lunch Hours takes the top and Positive Hours moves under Mars Shop (owner, 2026-09-27) */}
       {hero}
+      {xmasOpen && <XmasFlow onClose={() => setXmasOpen(false)} />}
 
       {/* 3. New this season: full-bleed photos drifting right-to-left under a fixed title; a tap orders.
           The branch's active event (dashboard → Events) decides it since 2026-11-23: its items are the cards, each with
