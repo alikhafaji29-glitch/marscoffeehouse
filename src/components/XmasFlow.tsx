@@ -90,7 +90,7 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
                 {left ? t('xmasMore').replace('{n}', iqd(left)) : t('xmasFreeLine')}
                 {left > 0 && count > 0 && <b className="xmas-fee-note">{t('xmasFeeAdded')}</b>}
               </span>
-              <small dir="ltr">{iqd(Math.min(sum, XMAS_FREE_FROM))} / {iqd(XMAS_FREE_FROM)} IQD</small>
+              <small dir="ltr">{left ? `${iqd(sum)} / ${iqd(XMAS_FREE_FROM)} IQD` : `${iqd(sum)} IQD`}</small>{/* past 6,000 the real total (owner, 2026-12-08) */}
             </p>
           </div>
           <button type="button" className="combo-next" disabled={!count} onClick={go}>
