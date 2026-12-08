@@ -193,6 +193,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
                     {freeDel ? t('xmasFreeLine') : <>{t('xmasMore').replace('{n}', iqd(XMAS_FREE_FROM - xmas))}<br /><b>{t('xmasFeeAdded')}</b></>}
                   </p>
                 )}
+                {how === 'delivery' && xmas > 0 && <p className="modal-line small xmas-shift">{t('xmasShift')}</p>}
                 <label className="order-note">
                   <span>{t('orderNoteLabel')}</span>
                   <textarea rows={2} maxLength={300} value={staffNote} onChange={(e) => setStaffNote(e.target.value)} placeholder={t('orderNotePh')} />

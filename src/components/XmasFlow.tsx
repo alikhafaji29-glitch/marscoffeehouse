@@ -110,6 +110,7 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
               )
             })}
           </ul>
+          <p className="xmas-shift">{t('xmasShift')}</p>{/* owner, 2026-12-08 */}
         </div>
         )}
 
