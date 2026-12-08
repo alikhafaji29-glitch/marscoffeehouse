@@ -110,11 +110,11 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
               )
             })}
           </ul>
-          <p className="xmas-shift">{t('xmasShift')}</p>{/* owner, 2026-12-08 */}
         </div>
         )}
 
         <footer className="combo-foot xmas-foot">
+          {step === 'pick' && <p className="xmas-shift">{t('xmasShift')}</p>}{/* owner, 2026-12-08: always in view, above the bar */}
           <div className={'xmas-progress' + (left ? '' : ' done')}>
             <div className="xmas-bar" role="progressbar" aria-valuemin={0} aria-valuemax={XMAS_FREE_FROM} aria-valuenow={Math.min(sum, XMAS_FREE_FROM)} aria-label={t('xmasFreeDelivery')}>
               <span style={{ width: `${pct}%` }} />

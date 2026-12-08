@@ -2450,7 +2450,7 @@ body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 .xmas-socks-grid b { font-size: 0.92rem; line-height: 1.25; color: var(--navy); }
 .xmas-socks-grid small { color: var(--ink-soft, #5b6478); font-weight: 600; }
 .xmas-socks-gift { margin: 0.9rem 0 0; padding: 0.6rem 0.8rem; border-radius: 12px; background: #fbf3ea; color: #8a4a1f; font-size: 0.9rem; font-weight: 600; text-align: center; }
-.xmas-shift { margin: 0.8rem 0 0; font-size: 0.82rem; line-height: 1.4; color: var(--ink-soft, #5b6478); }
+.xmas-shift { margin: 0; padding: 0.45rem 0.7rem; border-radius: 10px; background: #fbf3ea; font-size: 0.84rem; font-weight: 600; line-height: 1.4; color: #8a4a1f; }
 .modal-line.xmas-shift { margin: 0 0 10px; }
 .xmas-skip { align-self: center; background: none; border: 0; padding: 0.25rem 0.5rem; color: var(--ink-soft, #5b6478); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @keyframes xmas-stripes { from { background-position: 0 0; } to { background-position: 18px 0; } }
