@@ -18,21 +18,28 @@ import { XMAS_CAT, XMAS_FREE_FROM, xmasTotal } from '../christmas'
  * basket" puts the picks in the basket (each with its usual default choices) and opens the checkout, where delivery
  * shows as free (OrderModal, christmas.ts). Under 6,000 the order still goes through, with the delivery fee added
  * (owner, 2026-12-08); the order says which, for the staff card and the receipt.
+ * The socks (owner, 2026-12-08): a customer who picked no Mars Christmas Socks (here or already in the basket) sees them
+ * once more after "Add to basket", as a step of their own; one who picked socks goes straight to the checkout.
  */
 const priceOf = (it: MenuItem) => (Array.isArray(it.price) ? it.price[0] : it.price)
+const isSocks = (name: string) => /sock|جوارب|گۆرەوی/i.test(name) || /sock/i.test(nameOf(name, 'en'))
 
 export function XmasFlow({ onClose }: { onClose: () => void }) {
   const { t, lang } = useLang()
   const { lines, add } = useCart()
   const items = (MENU.find((c) => c.id === XMAS_CAT)?.items ?? []).filter((i) => !i.hidden)
   const [qty, setQty] = useState<Record<string, number>>({})
+  const [step, setStep] = useState<'pick' | 'socks'>('pick')
+  const socks = items.filter((i) => isSocks(i.name) && !i.soldOut)
+  const socksN = socks.reduce((n, it) => n + (qty[it.name] ?? 0), 0)
+  const socksPrice = socks.reduce((n, it) => n + (qty[it.name] ?? 0) * priceOf(it), 0)
   const set = (name: string, n: number) => setQty((q) => ({ ...q, [name]: Math.max(0, Math.min(20, n)) }))
   const picked = items.reduce((n, it) => n + (qty[it.name] ?? 0) * priceOf(it), 0)
   const count = Object.values(qty).reduce((a, b) => a + b, 0)
   const sum = xmasTotal(lines) + picked // the collection already in the basket counts too
   const left = Math.max(0, XMAS_FREE_FROM - sum)
   const pct = Math.min(100, Math.round((sum / XMAS_FREE_FROM) * 100))
-  const go = () => {
+  const finish = () => {
     for (const it of items) {
       const n = qty[it.name]
       if (!n) continue
@@ -42,20 +49,49 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
     onClose()
     openCheckout()
   }
+  // no socks picked and none in the basket: the socks step first
+  const go = () => (step === 'pick' && socks.length && !socksN && !lines.some((l) => isSocks(l.name)) ? setStep('socks') : finish())
+  const stepper = (it: MenuItem, n: number) => (
+    <span className="xmas-stepper">
+      <button type="button" onClick={() => set(it.name, n - 1)} disabled={!n} aria-label={`− ${nameOf(it.name, lang)}`}>−</button>
+      <b aria-live="polite">{n}</b>
+      <button type="button" onClick={() => set(it.name, n + 1)} aria-label={`+ ${nameOf(it.name, lang)}`}>+</button>
+    </span>
+  )
 
   return createPortal(
     <div className="modal-overlay combo-overlay" onClick={onClose}>
       <div className="combo xmas-flow" role="dialog" aria-modal="true" aria-labelledby="xmas-title" onClick={(e) => e.stopPropagation()}>
         <header className="combo-head">
           <div>
-            <p className="combo-eyebrow">{t('xmasEyebrow')}</p>
-            <h2 id="xmas-title">{t('xmasTitle')}</h2>
+            <p className="combo-eyebrow">{step === 'socks' ? t('socksEyebrow') : t('xmasEyebrow')}</p>
+            <h2 id="xmas-title">{step === 'socks' ? t('socksTitle') : t('xmasTitle')}</h2>
           </div>
           <button type="button" className="combo-close" onClick={onClose} aria-label={t('close')}>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </header>
 
+        {step === 'socks' ? (
+          <div className="combo-body xmas-socks">
+            <p className="xmas-socks-lead">{t('socksLead')}</p>
+            <ul className="xmas-socks-grid">
+              {socks.map((it) => {
+                const n = qty[it.name] ?? 0
+                const pic = photoOf(it.name)
+                return (
+                  <li key={it.name} className={n ? 'on' : ''}>
+                    <span className="xmas-socks-pic" aria-hidden="true">{pic && <img src={pic} alt="" loading="lazy" style={photoStyle(it.name)} />}</span>
+                    <b>{nameOf(it.name, lang)}</b>
+                    <small dir="ltr">{iqd(priceOf(it))} IQD</small>
+                    {stepper(it, n)}
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="xmas-socks-gift">{t('socksGift')}</p>
+          </div>
+        ) : (
         <div className="combo-body">
           <ul className="combo-more-items xmas-items">
             {items.map((it) => {
@@ -68,17 +104,14 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
                   {it.soldOut ? (
                     <span className="xmas-out">{t('soldOut')}</span>
                   ) : (
-                    <span className="xmas-stepper">
-                      <button type="button" onClick={() => set(it.name, n - 1)} disabled={!n} aria-label={`− ${nameOf(it.name, lang)}`}>−</button>
-                      <b aria-live="polite">{n}</b>
-                      <button type="button" onClick={() => set(it.name, n + 1)} aria-label={`+ ${nameOf(it.name, lang)}`}>+</button>
-                    </span>
+                    stepper(it, n)
                   )}
                 </li>
               )
             })}
           </ul>
         </div>
+        )}
 
         <footer className="combo-foot xmas-foot">
           <div className={'xmas-progress' + (left ? '' : ' done')}>
@@ -93,9 +126,18 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
               <small dir="ltr">{left ? `${iqd(sum)} / ${iqd(XMAS_FREE_FROM)} IQD` : `${iqd(sum)} IQD`}</small>{/* past 6,000 the real total (owner, 2026-12-08) */}
             </p>
           </div>
-          <button type="button" className="combo-next" disabled={!count} onClick={go}>
-            {t('xmasAdd')}{count > 0 && <> · <span dir="ltr">{iqd(picked)} IQD</span></>}
-          </button>
+          {step === 'socks' ? (
+            <>
+              <button type="button" className="combo-next" disabled={!socksN} onClick={finish}>
+                {t('socksAdd')}{socksN > 0 && <> · <span dir="ltr">+{iqd(socksPrice)} IQD</span></>}
+              </button>
+              <button type="button" className="xmas-skip" onClick={finish}>{t('socksSkip')}</button>
+            </>
+          ) : (
+            <button type="button" className="combo-next" disabled={!count} onClick={go}>
+              {t('xmasAdd')}{count > 0 && <> · <span dir="ltr">{iqd(picked)} IQD</span></>}
+            </button>
+          )}
         </footer>
       </div>
     </div>,
