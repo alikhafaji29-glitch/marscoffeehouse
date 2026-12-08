@@ -2441,5 +2441,15 @@ body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 .xmas-progress.done .xmas-progress-text { color: #1f7a4d; }
 .xmas-progress-text small { color: var(--ink-soft, #5b6478); font-weight: 600; white-space: nowrap; }
 .xmas-fee-note { display: block; margin-top: 0.2rem; color: #b8562a; font-weight: 700; }
+.xmas-socks-lead { margin: 0 0 0.9rem; font-size: 1rem; line-height: 1.45; color: var(--navy); }
+.xmas-socks-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+.xmas-socks-grid li { display: grid; justify-items: center; gap: 0.35rem; padding: 0.7rem 0.6rem 0.8rem; border: 1px solid rgba(17, 38, 75, 0.12); border-radius: 16px; background: #fff; text-align: center; }
+.xmas-socks-grid li.on { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy) inset; }
+.xmas-socks-pic { width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #f3f5fa; }
+.xmas-socks-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.xmas-socks-grid b { font-size: 0.92rem; line-height: 1.25; color: var(--navy); }
+.xmas-socks-grid small { color: var(--ink-soft, #5b6478); font-weight: 600; }
+.xmas-socks-gift { margin: 0.9rem 0 0; padding: 0.6rem 0.8rem; border-radius: 12px; background: #fbf3ea; color: #8a4a1f; font-size: 0.9rem; font-weight: 600; text-align: center; }
+.xmas-skip { align-self: center; background: none; border: 0; padding: 0.25rem 0.5rem; color: var(--ink-soft, #5b6478); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @keyframes xmas-stripes { from { background-position: 0 0; } to { background-position: 18px 0; } }
 @media (prefers-reduced-motion: reduce) { .xmas-bar span { animation: none; transition: none; } }
