@@ -23,6 +23,7 @@ export interface OrderRow {
   discount?: Discount | null
   courier?: string | null
   free_delivery?: boolean | null
+  delivery_fee_due?: boolean | null
   replenish?: { of_uid?: string; of_code: string; reason: ReplenishReason; note?: string | null } | null
 }
 /** the site's language on this device (i18n keeps it here) */
@@ -37,6 +38,7 @@ export const toRow = (o: Order) => ({
   arrive_at: o.arriveAt ? new Date(o.arriveAt).toISOString() : null,
   lang: o.lang ?? siteLang(),
   ...(o.freeDelivery && { free_delivery: true }),
+  ...(o.deliveryFeeDue && { delivery_fee_due: true }),
 })
 export const fromRow = (r: OrderRow): Order => ({
   id: r.code, uid: r.uid, synced: true, at: Date.parse(r.created_at), total: r.total, items: r.items, points: r.points, pay: r.pay,
@@ -50,6 +52,7 @@ export const fromRow = (r: OrderRow): Order => ({
   ...(r.lang && { lang: r.lang }),
   ...(r.courier && { courier: r.courier }),
   ...(r.free_delivery && { freeDelivery: true }),
+  ...(r.delivery_fee_due && { deliveryFeeDue: true }),
   ...(r.discount && { discount: { kind: r.discount.kind, value: r.discount.value, amount: r.discount.amount, before: r.discount.before } }),
   ...(r.replenish && { replenish: { ofUid: r.replenish.of_uid, ofCode: r.replenish.of_code, reason: r.replenish.reason, ...(r.replenish.note && { note: r.replenish.note }) } }),
   ...(r.wa?.asked_at && { wa: { askedAt: Date.parse(r.wa.asked_at), replies: (r.wa.replies ?? []).map((x) => ({ ...x, at: Date.parse(x.at) })) } }),

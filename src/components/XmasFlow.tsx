@@ -16,7 +16,8 @@ import { XMAS_CAT, XMAS_FREE_FROM, xmasTotal } from '../christmas'
  * delivery"). Kirkuk's Christmas slide opens it. The customer counts the items up and down; the bar under the list fills
  * with what the basket already holds of the collection plus what is picked here, and turns green at 6,000 IQD. "Add to
  * basket" puts the picks in the basket (each with its usual default choices) and opens the checkout, where delivery
- * shows as free (OrderModal, christmas.ts).
+ * shows as free (OrderModal, christmas.ts). Under 6,000 the order still goes through, with the delivery fee added
+ * (owner, 2026-12-08); the order says which, for the staff card and the receipt.
  */
 const priceOf = (it: MenuItem) => (Array.isArray(it.price) ? it.price[0] : it.price)
 
@@ -85,7 +86,10 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
               <span style={{ width: `${pct}%` }} />
             </div>
             <p className="xmas-progress-text">
-              {left ? t('xmasMore').replace('{n}', iqd(left)) : t('xmasFreeLine')}
+              <span>
+                {left ? t('xmasMore').replace('{n}', iqd(left)) : t('xmasFreeLine')}
+                {left > 0 && count > 0 && <b className="xmas-fee-note">{t('xmasFeeAdded')}</b>}
+              </span>
               <small dir="ltr">{iqd(Math.min(sum, XMAS_FREE_FROM))} / {iqd(XMAS_FREE_FROM)} IQD</small>
             </p>
           </div>

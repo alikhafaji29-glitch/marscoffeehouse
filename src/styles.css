@@ -1311,6 +1311,7 @@ body.has-cart-bar.has-track-bar main { padding-bottom: calc(5.6rem + 64px + env(
 .staff-how.offer { background: var(--caramel); color: #fff; }
 .staff-how.pre { background: var(--navy); color: #fff; }
 .staff-how.free { background: #1f7a4d; color: #fff; } /* Christmas Collection free delivery (2026-12-08) */
+.staff-how.fee { background: #b8562a; color: #fff; } /* Christmas Collection under 6,000 IQD: delivery fee added */
 .staff-how.now { background: #1f7a3a; color: #fff; animation: make-now 1.4s ease-in-out infinite; }
 @keyframes make-now { 50% { opacity: 0.65; } }
 @media (prefers-reduced-motion: reduce) { .staff-how.now { animation: none; } }
@@ -2439,5 +2440,6 @@ body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 .xmas-progress-text { margin: 0; display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.88rem; font-weight: 600; color: var(--navy); }
 .xmas-progress.done .xmas-progress-text { color: #1f7a4d; }
 .xmas-progress-text small { color: var(--ink-soft, #5b6478); font-weight: 600; white-space: nowrap; }
+.xmas-fee-note { display: block; margin-top: 0.2rem; color: #b8562a; font-weight: 700; }
 @keyframes xmas-stripes { from { background-position: 0 0; } to { background-position: 18px 0; } }
 @media (prefers-reduced-motion: reduce) { .xmas-bar span { animation: none; transition: none; } }

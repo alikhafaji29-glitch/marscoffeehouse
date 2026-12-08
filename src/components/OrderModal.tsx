@@ -69,9 +69,11 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const canWallet = !!a && total > 0
   const placed = paid ? mine.find((o) => o.id === paid.orderId) : undefined
   const freeDel = how === 'delivery' && xmas >= XMAS_FREE_FROM
+  const feeDue = how === 'delivery' && xmas > 0 && !freeDel // under 6,000: the order goes through, the usual delivery fee is added
+  const delivFlag = freeDel ? { freeDelivery: true } : feeDue ? { deliveryFeeDue: true } : undefined
   // orders by WhatsApp: the order written out, for the customer to send to the branch
   const waLink = placed && set.reach === 'whatsapp'
-    ? `https://wa.me/${set.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent([`Mars CoffeeHouse · #${placed.id}`, ...placed.items, `${iqd(placed.total)} IQD`, ...(placed.freeDelivery ? [t('xmasFreeLine')] : []), ...(placed.delivery ? [`${t('getDelivery')}: ${placed.delivery.address} · ${placed.delivery.phone}`, placed.delivery.location ? mapsLink(placed.delivery.location) : ''].filter(Boolean) : [t('getPickup'), ...(placed.arriveAt ? [s('arriveAt', { t: timeText(placed.arriveAt) })] : [])]), ...(placed.note ? [`${t('orderNote')}: ${placed.note}`] : [])].join('\n'))}`
+    ? `https://wa.me/${set.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent([`Mars CoffeeHouse · #${placed.id}`, ...placed.items, `${iqd(placed.total)} IQD`, ...(placed.freeDelivery ? [t('xmasFreeLine')] : placed.deliveryFeeDue ? [t('xmasFeeLine')] : []), ...(placed.delivery ? [`${t('getDelivery')}: ${placed.delivery.address} · ${placed.delivery.phone}`, placed.delivery.location ? mapsLink(placed.delivery.location) : ''].filter(Boolean) : [t('getPickup'), ...(placed.arriveAt ? [s('arriveAt', { t: timeText(placed.arriveAt) })] : [])]), ...(placed.note ? [`${t('orderNote')}: ${placed.note}`] : [])].join('\n'))}`
     : ''
 
   const itemLines = () => lines.map((l) => `${l.name}${l.size ? ` (${l.size})` : ''}${l.opts?.length ? ` · ${l.opts.join(', ')}` : ''} ×${l.qty}`)
@@ -84,7 +86,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const payWallet = () => {
     unlockAudio() // this tap lets the order's status sounds play later
     const d = details(); if (d === null) return
-    const res = payFromWallet(total, itemLines(), d, staffNote.trim() || undefined, d ? undefined : arriveAt, d && freeDel ? { freeDelivery: true } : undefined)
+    const res = payFromWallet(total, itemLines(), d, staffNote.trim() || undefined, d ? undefined : arriveAt, d ? delivFlag : undefined)
     if (!res.ok) { setNote(t('notEnough')); return }
     clear()
     setPaid(res)
@@ -94,13 +96,13 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
     const d = details(); if (d === null) return
     if (guestMode) {
       saveContact({ name: name.trim(), phone: localPhone(phone), ...(d && { address: d.address }) })
-      const res = placeOfferOrder({ total, items: itemLines(), name: name.trim(), phone: localPhone(phone), address: d ? d.address : undefined, location: d?.location, note: staffNote.trim() || undefined, arriveAt: d ? undefined : arriveAt, freeDelivery: !!d && freeDel })
+      const res = placeOfferOrder({ total, items: itemLines(), name: name.trim(), phone: localPhone(phone), address: d ? d.address : undefined, location: d?.location, note: staffNote.trim() || undefined, arriveAt: d ? undefined : arriveAt, freeDelivery: !!d && freeDel, deliveryFeeDue: !!d && feeDue })
       if (!res.ok) return
       clear()
       setPaid(res)
       return
     }
-    const res = payAtPickup(total, itemLines(), d, staffNote.trim() || undefined, d ? undefined : arriveAt, d && freeDel ? { freeDelivery: true } : undefined)
+    const res = payAtPickup(total, itemLines(), d, staffNote.trim() || undefined, d ? undefined : arriveAt, d ? delivFlag : undefined)
     if (!res.ok) return
     clear()
     setPaid(res)
@@ -188,7 +190,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
                 ) })()}
                 {how === 'delivery' && xmas > 0 && (
                   <p className={'modal-line small xmas-free' + (freeDel ? ' on' : '')} role="status">
-                    {freeDel ? t('xmasFreeLine') : t('xmasMore').replace('{n}', iqd(XMAS_FREE_FROM - xmas))}
+                    {freeDel ? t('xmasFreeLine') : <>{t('xmasMore').replace('{n}', iqd(XMAS_FREE_FROM - xmas))}<br /><b>{t('xmasFeeAdded')}</b></>}
                   </p>
                 )}
                 <label className="order-note">

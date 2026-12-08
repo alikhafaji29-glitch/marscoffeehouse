@@ -46,6 +46,7 @@ export interface Order {
   courier?: string // the delivery company that took it (2026-10-28): set when staff send it to one, or chosen on the card
   giftTo?: string // a drink sent to a friend: their number (delivery goes to them, the sender paid)
   branch?: string // the branch picked on the Order screen (staff/store.ts); missing = the first branch
+  deliveryFeeDue?: boolean // Christmas Collection items under 6,000 IQD on a Kirkuk delivery order: the usual delivery fee is added (2026-12-08)
   freeDelivery?: boolean // Kirkuk's Christmas Collection: 6,000 IQD or more of it on a delivery order (christmas.ts, 2026-12-08)
   offer?: { name: string; price: number; count?: number; fee?: number; pre?: boolean; wantAt?: number } // a combo from the dashboard's Offers (Positive Hours); count = how many combos (1 when missing); pre = placed outside its hours; wantAt = the time the customer chose for a pre-order (ms)
   uid?: string // the order's identity in the shared backend (src/sync.ts); `id` is the short code people see
@@ -304,13 +305,13 @@ const saveGuest = () => {
 }
 /** A combo order, or the cart's order from a customer who is not signed in (owner, 2026-10-22): on the signed-in account when
  *  there is one (points are earned), otherwise as a guest order (name + phone). Cash on delivery / at pickup. */
-export function placeOfferOrder(o: { total: number; items: string[]; name: string; phone: string; address?: string; location?: GeoPoint; offer?: NonNullable<Order['offer']>; note?: string; arriveAt?: number; freeDelivery?: boolean }): PayResult {
+export function placeOfferOrder(o: { total: number; items: string[]; name: string; phone: string; address?: string; location?: GeoPoint; offer?: NonNullable<Order['offer']>; note?: string; arriveAt?: number; freeDelivery?: boolean; deliveryFeeDue?: boolean }): PayResult {
   // address undefined = pickup; a delivery may carry a typed address, a shared pin, or both
   const delivery: Delivery | undefined = o.address !== undefined ? { phone: o.phone, address: o.address, location: o.location } : undefined
   const customer = { name: o.name, phone: o.phone }
-  if (account && session) return placeOrder(o.total, o.items, 'pickup', delivery, undefined, { ...(o.offer && { offer: o.offer }), customer, ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }) })
+  if (account && session) return placeOrder(o.total, o.items, 'pickup', delivery, undefined, { ...(o.offer && { offer: o.offer }), customer, ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }) })
   const orderId = 'M' + Date.now().toString().slice(-6)
-  guest = [{ id: orderId, at: Date.now(), total: o.total, items: o.items, points: 0, pay: 'pickup', status: 'received', history: [{ stage: 'received', at: Date.now() }], customer, fulfil: delivery ? 'delivery' : 'pickup', delivery, branch: customerBranch(), ...(o.offer && { offer: o.offer }), ...(clerkUserId() && { clerk: clerkUserId()! }), uid: newUid(), ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }) }, ...guest]
+  guest = [{ id: orderId, at: Date.now(), total: o.total, items: o.items, points: 0, pay: 'pickup', status: 'received', history: [{ stage: 'received', at: Date.now() }], customer, fulfil: delivery ? 'delivery' : 'pickup', delivery, branch: customerBranch(), ...(o.offer && { offer: o.offer }), ...(clerkUserId() && { clerk: clerkUserId()! }), uid: newUid(), ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }) }, ...guest]
   saveGuest()
   onPlaced?.()
   return { ok: true, points: 0, reward: false, orderId }
