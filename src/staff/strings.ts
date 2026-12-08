@@ -356,6 +356,7 @@ const S = {
   timesHint: ['Times are Baghdad local time (UTC+3), and the offer runs daily.', 'الأوقات بتوقيت بغداد (UTC+3)، والعرض يعمل يومياً.', 'کاتەکان بە کاتی بەغدان (UTC+3)، و ئۆفەرەکە ڕۆژانە کاردەکات.'],
   hoursNeeded: ['The end time must be after the start time.', 'يجب أن يكون وقت الانتهاء بعد وقت البدء.', 'کاتی کۆتایی دەبێت دوای کاتی دەستپێک بێت.'],
   freeDelivery: ['Free delivery', 'توصيل مجاني', 'گەیاندنی بەخۆڕایی'],
+  deliveryFeeDue: ['Delivery fee added', 'تُضاف أجرة التوصيل', 'کرێی گەیاندن زیاد دەکرێت'],
   serviceFee: ['Service fee', 'رسوم الخدمة', 'کرێی خزمەتگوزاری'],
   serviceFeeHint: ['Added once per delivery order (pickup orders pay none) — the customer sees it as its own line.', 'تُضاف مرة واحدة لكل طلب توصيل (طلبات الاستلام من الفرع بدونها) — يراها العميل في سطر مستقل.', 'یەک جار بۆ هەر داواکارییەکی گەیاندن زیاد دەکرێت (داواکاریی وەرگرتن لە لق بێ ئەمە) — کڕیار وەک هێڵێکی جیا دەیبینێت.'],
   feeIqd: ['Fee (IQD)', 'الرسوم (دينار)', 'کرێ (دینار)'],

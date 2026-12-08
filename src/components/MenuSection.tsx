@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { onMenuSection, takeMenuSection } from '../bus'
 import { useLang } from '../i18n'
 import type { Lang } from '../i18n'
 import { MENU, ORDER_MENU, CURATED } from '../menu'
@@ -90,7 +91,7 @@ export function MenuSection({ onPick, gift = false }: { onPick: (item: MenuItem)
   const sectionName = (id: string) => (id === 'season' && event?.name[lang]) || catLabel(id, lang)
   // the menu is a list of sections first; a tap opens one, "‹ All sections" goes back (owner, 2026-10-22: "make the main
   // menu as sections like positive hours"; it was one long page with a tab row following the scroll)
-  const [open, setOpen] = useState('')
+  const [open, setOpen] = useState(() => takeMenuSection())
   const [searching, setSearching] = useState(false)
   const [q, setQ] = useState('')
   const query = q.trim().toLowerCase()
@@ -106,6 +107,7 @@ export function MenuSection({ onPick, gift = false }: { onPick: (item: MenuItem)
   }, [])
   const toTop = () => { const el = document.getElementById('menu'); if (el && el.getBoundingClientRect().top < 0) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70 }) }
   const openSection = (id: string) => { setOpen(id); requestAnimationFrame(toTop) }
+  useEffect(() => onMenuSection(openSection), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section className="order" id="menu">

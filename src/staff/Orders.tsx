@@ -391,7 +391,7 @@ export function useReceiptText(): (o: Order) => ReceiptText {
     note: t('orderNote'),
     deliverTo: o.giftTo ? `${t('giftFor')} ${o.giftTo}` : s('secDeliverTo'),
     pay: o.replenish ? `${s('repBadge')} · ${s('repFor', { code: o.replenish.ofCode, reason: s(('repR_' + o.replenish.reason) as SKey) })}` : o.pay === 'wallet' ? t('paidByWallet') : o.fulfil === 'delivery' ? t('payOnDelivery') : t('payAtPickup'),
-    fee: [o.offer?.fee ? s('inclFee', { n: iqd(o.offer.fee) }) : '', o.discount ? `${discText(o, s)} · ${s('discWas', { n: iqd(o.discount.before) })}` : ''].filter(Boolean).join(' · ') || undefined,
+    fee: [o.freeDelivery ? s('freeDelivery') : o.deliveryFeeDue ? s('deliveryFeeDue') : '', o.offer?.fee ? s('inclFee', { n: iqd(o.offer.fee) }) : '', o.discount ? `${discText(o, s)} · ${s('discWas', { n: iqd(o.discount.before) })}` : ''].filter(Boolean).join(' · ') || undefined,
     thanks: s('rcThanks'),
   })
 }
@@ -478,6 +478,8 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
         {o.replenish && <span className="staff-how rep">{s('repBadge')}</span>}
         {o.offer && <span className="staff-how offer">{o.offer.name}{(o.offer.count ?? 1) > 1 && <span dir="ltr"> ×{o.offer.count}</span>}</span>}
         {o.offer?.pre && <span className="staff-how pre">{s('preOrderBadge')}</span>}
+        {o.freeDelivery && <span className="staff-how free">{s('freeDelivery')}</span>}
+        {o.deliveryFeeDue && <span className="staff-how fee">{s('deliveryFeeDue')}</span>}
         {dueOf(o) && isActive(o) && (o.status ?? 'received') === 'received' && !isLater(o, now, lead) && <span className="staff-how now">{s('makeNow')}</span>}
       </p>
       <OrderTimes o={o} />
