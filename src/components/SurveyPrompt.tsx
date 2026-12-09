@@ -83,9 +83,10 @@ export function SurveyPrompt() {
               </>
             )}
 
+            {answer === 'no' && <p className="sv-q">{s('svQOther')}</p>}{/* owner, 2026-12-10 */}
             {answer && (
               <textarea className="fb-comment" rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)}
-                placeholder={answer === 'no' ? s('svCommentNo') : s('svCommentYes')} aria-label={answer === 'no' ? s('svCommentNo') : s('svCommentYes')} />
+                placeholder={answer === 'no' ? s('svCommentNo') : s('svCommentYes')} aria-label={answer === 'no' ? s('svQOther') : s('svCommentYes')} />
             )}
             <button type="button" className="btn-pill fb-send" disabled={!ready || busy} onClick={send}>{s('fbSend')}</button>
             <button type="button" className="fb-later" onClick={close}>{s('fbLater')}</button>
