@@ -11,7 +11,7 @@ import type { SKey } from './strings'
 import { useRemote } from './remote'
 import { backendOn } from '../backend'
 import { localFeedback } from '../feedback'
-import { SURVEY_TAGS, localSurvey } from '../survey'
+import { localSurvey } from '../survey'
 import type { SurveyAnswer } from '../survey'
 import { OrderFilterBar, PhoneIcon, ago, useOrderFilter } from './Orders'
 import { Card, I, Stat } from './ui'
@@ -108,8 +108,8 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
     </>
   )
 }
-/* The lentil soup survey's answers for the branch (owner, 2026-12-10): how many would try it, what the others would
- * like instead, and what customers wrote. (Maybe and the morning-offer question were taken out, 2026-12-10.) */
+/* The lentil soup survey's answers for the branch (owner, 2026-12-10): how many would try it and what customers wrote
+ * (their suggestions). (Maybe and the morning-offer question were taken out, 2026-12-10.) */
 function SurveyCard({ answers }: { answers: SurveyAnswer[] }) {
   const s = useS()
   const n = answers.length
@@ -135,15 +135,6 @@ function SurveyCard({ answers }: { answers: SurveyAnswer[] }) {
               <Row label={s('svTryNo')} k={no.length} of={n} />
             </ul>
           </div>
-          {no.length > 0 && (
-            <div>
-              <h4>{s('svInstead')}</h4>
-              <ul>
-                {SURVEY_TAGS.map((id) => ({ id, k: no.filter((a) => a.tags.includes(id)).length })).filter((x) => x.k).sort((a, b) => b.k - a.k)
-                  .map((x) => <Row key={x.id} label={s(('sv_' + x.id) as SKey)} k={x.k} of={no.length} />)}
-              </ul>
-            </div>
-          )}
           {comments.length > 0 && (
             <div>
               <h4>{s('svComments')}</h4>

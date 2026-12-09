@@ -2,16 +2,15 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLang } from '../i18n'
 import { useMyOrders } from '../account'
-import { SURVEY_TAGS, markSurveyDone, sendSurvey, surveyDone, surveySeen } from '../survey'
+import { markSurveyDone, sendSurvey, surveyDone, surveySeen } from '../survey'
 import type { Try } from '../survey'
 import { useS } from '../staff/strings'
-import type { SKey } from '../staff/strings'
 
 /*
  * The lentil soup survey (owner, 2026-12-10): it pops up as soon as the customer places an online order, over the
  * order's thank-you and tracking, which show once it is answered or closed. Asked once per customer: Send or Not now, either way not
  * again, on this device nor for the same phone number on another order or device (owner, 2026-12-10; survey.ts).
- * Would you try it? yes / no; no: what would you like instead? An optional comment. (Maybe and the morning-offer
+ * Would you try it? yes / no; no: other suggestions, in their own words (no options to pick, owner 2026-12-10). (Maybe and the morning-offer
  * question were taken out on the owner's word, 2026-12-10.)
  */
 const LOADED = Date.now() // only an order placed on this visit asks
@@ -23,7 +22,6 @@ export function SurveyPrompt() {
   const fresh = orders.find((o) => o.at >= LOADED)
   const [open, setOpen] = useState(false)
   const [answer, setAnswer] = useState<Try | null>(null)
-  const [tags, setTags] = useState<string[]>([])
   const [comment, setComment] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -38,12 +36,11 @@ export function SurveyPrompt() {
   if (!open || !fresh) return null
 
   const close = () => { if (!sent) void sendSurvey(fresh, { try: 'skip', tags: [], lang }); setOpen(false) } // Not now: kept, so not asked again
-  const toggle = (id: string) => setTags((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))
-  const ready = !!answer && (answer === 'yes' || tags.length > 0 || comment.trim().length > 0)
+  const ready = !!answer
   const send = async () => {
     if (!answer || busy) return
     setBusy(true)
-    await sendSurvey(fresh, { try: answer, tags, comment, lang })
+    await sendSurvey(fresh, { try: answer, tags: [], comment, lang })
     setBusy(false)
     setSent(true)
   }
@@ -71,17 +68,6 @@ export function SurveyPrompt() {
               <Opt v="yes" on={answer} set={setAnswer} label={s('svTryYes')} />
               <Opt v="no" on={answer} set={setAnswer} label={s('svTryNo')} />
             </div>
-
-            {answer === 'no' && (
-              <>
-                <p className="sv-q">{s('svQInstead')}</p>
-                <div className="fb-tags" role="group" aria-label={s('svQInstead')}>
-                  {SURVEY_TAGS.map((id) => (
-                    <button key={id} type="button" aria-pressed={tags.includes(id)} className={'fb-tag' + (tags.includes(id) ? ' on' : '')} onClick={() => toggle(id)}>{s(('sv_' + id) as SKey)}</button>
-                  ))}
-                </div>
-              </>
-            )}
 
             {answer === 'no' && <p className="sv-q">{s('svQOther')}</p>}{/* owner, 2026-12-10 */}
             {answer && (
