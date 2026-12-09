@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLang } from '../i18n'
 import { useMyOrders } from '../account'
@@ -36,6 +36,7 @@ export function SurveyPrompt() {
   const [comment, setComment] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
+  const asked = useRef('') // the order it opened for: never again for that one, even while the answer is being saved
   useEffect(() => {
     const on = () => { const p = previewStyle(); setPreview(p); setAnswer(null); setScore(0); setComment(''); setSent(false) }
     window.addEventListener('hashchange', on)
@@ -43,10 +44,12 @@ export function SurveyPrompt() {
   }, [])
   // a new order on this visit, not answered before: asked at once, before the order's tracking
   useEffect(() => {
-    if (!fresh || open || surveyDone()) return
+    const key = fresh?.uid ?? fresh?.id ?? ''
+    if (!fresh || open || asked.current === key) return
     let stop = false
-    // the same number answered or skipped before (another order or device): not asked again
-    void surveySeen(fresh).then((seen) => { if (stop) return; if (seen) markSurveyDone(); else setOpen(true) })
+    // the same number answered or skipped before (another order or device): not asked again. The database decides;
+    // this device's memory only when the database cannot tell
+    void surveySeen(fresh).then((seen) => { if (stop) return; if (seen === true || (seen === null && surveyDone())) markSurveyDone(); else { asked.current = key; setOpen(true) } })
     return () => { stop = true }
   }, [fresh, open])
   if (!preview && (!open || !fresh)) return null
