@@ -18,6 +18,7 @@ import { FEATURES } from './features'
 import { CartProvider } from './cart'
 import { BranchPicker } from './components/BranchPicker'
 import { FeedbackPrompt } from './components/FeedbackPrompt'
+import { SurveyPrompt } from './components/SurveyPrompt'
 import { useMenuVersion } from './menuAdmin'
 import type { Deal, MenuItem } from './menu'
 
@@ -156,6 +157,7 @@ export default function App() {
       {combo && <ComboFlow offerId={combo} onClose={() => setCombo('')} />}
       <BranchPicker />
       <FeedbackPrompt />
+      <SurveyPrompt />
     </CartProvider>
   )
 }

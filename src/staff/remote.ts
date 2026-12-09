@@ -8,6 +8,7 @@ import type { Stage } from '../orders'
 import { fromRow } from '../sync'
 import { seedConfig } from './store'
 import type { Feedback } from '../feedback'
+import type { SurveyAnswer } from '../survey'
 import type { OrderRow } from '../sync'
 import type { Customer } from './smart'
 
@@ -22,9 +23,10 @@ export interface Remote {
   staff: { branch: string | null; name: string; email: string; role: 'barista' | 'manager' } | null // barista: the orders only (owner, 2026-10-22)
   orders: Order[]
   feedback: Feedback[] // the branch's customer feedback, newest first (owner, 2026-10-22)
+  survey: SurveyAnswer[] // the lentil soup survey's answers, newest first (owner, 2026-12-10)
   error: '' | 'load' | 'move'
 }
-let state: Remote = { ready: !backendOn, staff: null, orders: [], feedback: [], error: '' }
+let state: Remote = { ready: !backendOn, staff: null, orders: [], feedback: [], survey: [], error: '' }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<Remote>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()) }
 export function useRemote(): Remote {
@@ -86,6 +88,14 @@ async function load(sb: SupabaseClient) {
   }
 }
 
+/** the survey's answers (the rules show staff their branch's only) */
+async function loadSurvey(sb: SupabaseClient) {
+  const { data, error } = await sb.from('survey_answers').select('order_uid,branch,try,morning,tags,comment,created_at').eq('survey', 'lentil-soup').order('created_at', { ascending: false }).limit(1000)
+  if (error) return
+  type Row = { order_uid: string; branch: string; try: SurveyAnswer['try']; morning: SurveyAnswer['morning'] | null; tags: string[]; comment: string | null; created_at: string }
+  set({ survey: (data as Row[]).map((r) => ({ order: r.order_uid, branch: r.branch, try: r.try, morning: r.morning ?? undefined, tags: r.tags ?? [], comment: r.comment ?? undefined, at: Date.parse(r.created_at) })) })
+}
+
 /** who is signed in, and are they staff? then the orders and the live channel */
 async function enter(sb: SupabaseClient): Promise<'ok' | 'notstaff' | 'error'> {
   const { data: u } = await sb.auth.getUser()
@@ -98,6 +108,7 @@ async function enter(sb: SupabaseClient): Promise<'ok' | 'notstaff' | 'error'> {
   set({ ready: true, staff: { branch: data.branch, name: data.name ?? '', email: user.email ?? '', role } })
   if (role === 'manager') void seedConfig(data.branch) // the first manager sign-in puts this device's branch settings and offers in the database
   await load(sb)
+  void loadSurvey(sb)
   channel?.unsubscribe()
   channel = sb.channel('staff-orders')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (p) => { if (p.new && 'uid' in p.new) upsert(fromRow(p.new as OrderRow)) })
@@ -134,7 +145,7 @@ export async function staffSignIn(email: string, password: string): Promise<'ok'
 export async function staffSignOut() {
   channel?.unsubscribe()
   channel = null
-  set({ staff: null, orders: [], feedback: [] })
+  set({ staff: null, orders: [], feedback: [], survey: [] })
   const sb = await getClient()
   await sb?.auth.signOut()
 }

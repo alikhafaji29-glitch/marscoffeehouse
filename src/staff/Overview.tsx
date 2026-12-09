@@ -11,6 +11,8 @@ import type { SKey } from './strings'
 import { useRemote } from './remote'
 import { backendOn } from '../backend'
 import { localFeedback } from '../feedback'
+import { SURVEY_TAGS, localSurvey } from '../survey'
+import type { SurveyAnswer } from '../survey'
 import { OrderFilterBar, PhoneIcon, ago, useOrderFilter } from './Orders'
 import { Card, I, Stat } from './ui'
 
@@ -32,6 +34,7 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
   // customer feedback for this branch: the database's (signed-in staff) or this browser's (the demo build)
   const remote = useRemote()
   const feedback = (backendOn ? remote.feedback : localFeedback()).filter((f) => f.branch === data.branch).slice(0, 8)
+  const survey = (backendOn ? remote.survey : localSurvey()).filter((a) => a.branch === data.branch && a.try !== 'skip')
   // a barista sees what is running but has no Offers, Events or Tools pages to go to (owner, 2026-10-22)
   const Fact = ({ to, children }: { to: string; children: ReactNode }) => (readOnly ? <div className="d-fact">{children}</div> : <button type="button" className="d-fact" onClick={() => go(to)}>{children}</button>)
   return (
@@ -101,6 +104,66 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
           </ul>
         ) : <p className="d-empty">{s('fbNone')}</p>}
       </Card>
+      <SurveyCard answers={survey} />
     </>
+  )
+}
+/* The lentil soup survey's answers for the branch (owner, 2026-12-10): how many would try it, how many want it in the
+ * morning offer, what the others would like instead, and what customers wrote. */
+function SurveyCard({ answers }: { answers: SurveyAnswer[] }) {
+  const s = useS()
+  const n = answers.length
+  const count = (f: (a: SurveyAnswer) => boolean) => answers.filter(f).length
+  const pct = (k: number, of: number) => (of ? Math.round((k / of) * 100) : 0)
+  const tried = answers.filter((a) => a.try !== 'no')
+  const no = answers.filter((a) => a.try === 'no')
+  const Row = ({ label, k, of }: { label: string; k: number; of: number }) => (
+    <li className="d-sv-row">
+      <span>{label}</span>
+      <span className="d-sv-bar" aria-hidden="true"><i style={{ width: `${pct(k, of)}%` }} /></span>
+      <b dir="ltr">{k} · {pct(k, of)}%</b>
+    </li>
+  )
+  const comments = answers.filter((a) => a.comment).slice(0, 10)
+  return (
+    <Card title={s('svCardTitle')} sub={n ? s('svCardSub', { n }) : undefined}>
+      {!n ? <p className="d-empty">{s('svNone')}</p> : (
+        <div className="d-sv">
+          <div>
+            <h4>{s('svQTry')}</h4>
+            <ul>
+              <Row label={s('svTryYes')} k={count((a) => a.try === 'yes')} of={n} />
+              <Row label={s('svTryMaybe')} k={count((a) => a.try === 'maybe')} of={n} />
+              <Row label={s('svTryNo')} k={no.length} of={n} />
+            </ul>
+          </div>
+          {tried.length > 0 && (
+            <div>
+              <h4>{s('svQMorning')}</h4>
+              <ul>
+                <Row label={s('svMorningYes')} k={tried.filter((a) => a.morning === 'yes').length} of={tried.length} />
+                <Row label={s('svMorningOther')} k={tried.filter((a) => a.morning === 'other').length} of={tried.length} />
+                <Row label={s('svMorningUnsure')} k={tried.filter((a) => a.morning === 'unsure').length} of={tried.length} />
+              </ul>
+            </div>
+          )}
+          {no.length > 0 && (
+            <div>
+              <h4>{s('svInstead')}</h4>
+              <ul>
+                {SURVEY_TAGS.map((id) => ({ id, k: no.filter((a) => a.tags.includes(id)).length })).filter((x) => x.k).sort((a, b) => b.k - a.k)
+                  .map((x) => <Row key={x.id} label={s(('sv_' + x.id) as SKey)} k={x.k} of={no.length} />)}
+              </ul>
+            </div>
+          )}
+          {comments.length > 0 && (
+            <div>
+              <h4>{s('svComments')}</h4>
+              <ul className="d-sv-comments">{comments.map((a) => <li key={a.order}><small>{a.try === 'no' ? s('svTryNo') : a.try === 'yes' ? s('svTryYes') : s('svTryMaybe')}</small> “{a.comment}”</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
   )
 }

@@ -2221,6 +2221,14 @@ body:has(.modal-overlay) .time-changer { display: none; }
 .osection .combo-sections-back { margin-bottom: 0.2rem; }
 /* the customer's feedback window (owner, 2026-10-22) */
 .feedback-box { max-width: 26rem; width: min(92vw, 26rem); }
+.survey-box { text-align: center; }
+.sv-eyebrow { margin: 0; color: #b36b2c; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.03em; }
+.sv-lead { margin-top: 0.2rem; }
+.sv-q { margin: 0.9rem 0 0.45rem; font-weight: 700; color: var(--navy); }
+.sv-opts { display: grid; gap: 0.45rem; }
+.sv-opt { min-height: 44px; padding: 0.6rem 0.9rem; border-radius: 14px; border: 1.5px solid rgba(17, 38, 75, 0.2); background: #fff; color: var(--navy); font: 600 0.95rem/1.2 var(--font-sans); cursor: pointer; }
+.sv-opt.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.survey-box .fb-comment { margin-top: 0.8rem; }
 .fb-stars { display: flex; justify-content: center; gap: 0.3rem; }
 .fb-stars button { font-size: 2.1rem; line-height: 1; width: 2.8rem; height: 2.8rem; border: none; background: none; color: rgba(255, 255, 255, 0.55); cursor: pointer; padding: 0; transition: transform 0.12s, color 0.12s; }
 .fb-stars button.on { color: #ffd34d; text-shadow: 0 1px 4px rgba(32, 52, 105, 0.35); }

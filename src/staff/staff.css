@@ -497,3 +497,13 @@ button.d-chip.on { background: var(--d-ink); color: #fff; }
 .rep-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--d-line, rgba(3, 30, 70, 0.1)); }
 .rep-list li:last-child { border-bottom: 0; }
 .rep-list li small { flex-basis: 100%; }
+/* the lentil soup survey's answers (owner, 2026-12-10) */
+.d-sv { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem 1.6rem; }
+.d-sv h4 { margin: 0 0 0.5rem; font-size: 0.9rem; }
+.d-sv ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.d-sv-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) auto; align-items: center; gap: 0.6rem; font-size: 0.88rem; }
+.d-sv-bar { height: 8px; border-radius: 999px; background: var(--d-line); overflow: hidden; }
+.d-sv-bar i { display: block; height: 100%; border-radius: inherit; background: var(--navy, #13285c); }
+.d-sv-row b { font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.d-sv-comments li { font-size: 0.88rem; line-height: 1.4; }
+.d-sv-comments small { display: block; opacity: 0.65; font-weight: 600; }
