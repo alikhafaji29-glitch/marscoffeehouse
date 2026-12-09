@@ -12,8 +12,11 @@ import { backendOn, ensureUser, getClerkClient, getClient } from './backend'
  */
 export const SURVEY = 'lentil-soup'
 export type Try = 'yes' | 'maybe' | 'no' | 'skip'
+/** which version customers see after an order (owner to choose, 2026-12-10): Yes / Not for me, or 1 to 5 */
+export type SurveyStyle = 'choice' | 'scale'
+export const SURVEY_STYLE: SurveyStyle = 'scale'
 export type Morning = 'yes' | 'other' | 'unsure'
-export interface SurveyAnswer { order: string; branch: string; try: Try; morning?: Morning; tags: string[]; comment?: string; at: number }
+export interface SurveyAnswer { order: string; branch: string; try: Try; score?: number; morning?: Morning; tags: string[]; comment?: string; at: number }
 /** what a customer who would not try it may suggest instead; the words are in strings.ts as sv_<id> */
 export const SURVEY_TAGS = ['soup', 'sandwich', 'salad', 'sweet', 'drink', 'breakfast']
 
@@ -25,18 +28,18 @@ export const surveyDone = () => read<string[]>(DONE, []).includes(SURVEY)
 export const markSurveyDone = () => { if (!surveyDone()) write(DONE, [...read<string[]>(DONE, []), SURVEY]) }
 
 /** send it; true when stored (or kept locally without a backend) */
-export async function sendSurvey(o: Order, a: { try: Try; morning?: Morning; tags: string[]; comment?: string; lang: 'en' | 'ar' | 'ku' }): Promise<boolean> {
+export async function sendSurvey(o: Order, a: { try: Try; score?: number; morning?: Morning; tags: string[]; comment?: string; lang: 'en' | 'ar' | 'ku' }): Promise<boolean> {
   markSurveyDone()
   const comment = a.comment?.trim().slice(0, 500) || undefined
   const morning = a.try === 'no' ? undefined : a.morning
   const tags = a.try === 'no' ? a.tags.filter((t) => SURVEY_TAGS.includes(t)) : []
   if (!backendOn || !o.uid) {
-    write(LOCAL, [{ order: o.uid ?? o.id, branch: o.branch ?? '', try: a.try, morning, tags, comment, at: Date.now() }, ...localSurvey()].slice(0, 200))
+    write(LOCAL, [{ order: o.uid ?? o.id, branch: o.branch ?? '', try: a.try, score: a.score, morning, tags, comment, at: Date.now() }, ...localSurvey()].slice(0, 200))
     return true
   }
   const sb = o.clerk ? await getClerkClient() : await getClient()
   if (!sb || (!o.clerk && !(await ensureUser(sb)))) return false
-  const row = { survey: SURVEY, order_uid: o.uid, try: a.try, morning: morning ?? null, tags, comment: comment ?? null, lang: a.lang }
+  const row = { survey: SURVEY, order_uid: o.uid, try: a.try, score: a.score ?? null, morning: morning ?? null, tags, comment: comment ?? null, lang: a.lang }
   // the order may still be on its way to the database (answered seconds after placing it): a few tries
   for (let i = 0; i < 4; i++) {
     const { error } = await sb.from('survey_answers').insert(row)

@@ -90,10 +90,10 @@ async function load(sb: SupabaseClient) {
 
 /** the survey's answers (the rules show staff their branch's only) */
 async function loadSurvey(sb: SupabaseClient) {
-  const { data, error } = await sb.from('survey_answers').select('order_uid,branch,try,morning,tags,comment,created_at').eq('survey', 'lentil-soup').order('created_at', { ascending: false }).limit(1000)
+  const { data, error } = await sb.from('survey_answers').select('order_uid,branch,try,score,morning,tags,comment,created_at').eq('survey', 'lentil-soup').order('created_at', { ascending: false }).limit(1000)
   if (error) return
-  type Row = { order_uid: string; branch: string; try: SurveyAnswer['try']; morning: SurveyAnswer['morning'] | null; tags: string[]; comment: string | null; created_at: string }
-  set({ survey: (data as Row[]).map((r) => ({ order: r.order_uid, branch: r.branch, try: r.try, morning: r.morning ?? undefined, tags: r.tags ?? [], comment: r.comment ?? undefined, at: Date.parse(r.created_at) })) })
+  type Row = { order_uid: string; branch: string; try: SurveyAnswer['try']; score: number | null; morning: SurveyAnswer['morning'] | null; tags: string[]; comment: string | null; created_at: string }
+  set({ survey: (data as Row[]).map((r) => ({ order: r.order_uid, branch: r.branch, try: r.try, score: r.score ?? undefined, morning: r.morning ?? undefined, tags: r.tags ?? [], comment: r.comment ?? undefined, at: Date.parse(r.created_at) })) })
 }
 
 /** who is signed in, and are they staff? then the orders and the live channel */

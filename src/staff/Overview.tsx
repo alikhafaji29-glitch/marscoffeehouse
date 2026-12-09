@@ -116,6 +116,7 @@ function SurveyCard({ answers }: { answers: SurveyAnswer[] }) {
   const count = (f: (a: SurveyAnswer) => boolean) => answers.filter(f).length
   const pct = (k: number, of: number) => (of ? Math.round((k / of) * 100) : 0)
   const no = answers.filter((a) => a.try === 'no')
+  const scored = answers.filter((a) => a.score)
   const Row = ({ label, k, of }: { label: string; k: number; of: number }) => (
     <li className="d-sv-row">
       <span>{label}</span>
@@ -135,10 +136,16 @@ function SurveyCard({ answers }: { answers: SurveyAnswer[] }) {
               <Row label={s('svTryNo')} k={no.length} of={n} />
             </ul>
           </div>
+          {scored.length > 0 && (
+            <div>
+              <h4>{s('svQScale')} · {s('svAverage')} <span dir="ltr">{(scored.reduce((t, a) => t + a.score!, 0) / scored.length).toFixed(1)} / 5</span></h4>
+              <ul>{[5, 4, 3, 2, 1].map((k) => <Row key={k} label={String(k)} k={scored.filter((a) => a.score === k).length} of={scored.length} />)}</ul>
+            </div>
+          )}
           {comments.length > 0 && (
             <div>
               <h4>{s('svComments')}</h4>
-              <ul className="d-sv-comments">{comments.map((a) => <li key={a.order}><small>{a.try === 'no' ? s('svTryNo') : s('svTryYes')}</small> “{a.comment}”</li>)}</ul>
+              <ul className="d-sv-comments">{comments.map((a) => <li key={a.order}><small>{a.score ? `${a.score} / 5` : a.try === 'no' ? s('svTryNo') : s('svTryYes')}</small> “{a.comment}”</li>)}</ul>
             </div>
           )}
         </div>
