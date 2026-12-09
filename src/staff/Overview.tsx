@@ -108,14 +108,13 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
     </>
   )
 }
-/* The lentil soup survey's answers for the branch (owner, 2026-12-10): how many would try it, how many want it in the
- * morning offer, what the others would like instead, and what customers wrote. */
+/* The lentil soup survey's answers for the branch (owner, 2026-12-10): how many would try it, what the others would
+ * like instead, and what customers wrote. (Maybe and the morning-offer question were taken out, 2026-12-10.) */
 function SurveyCard({ answers }: { answers: SurveyAnswer[] }) {
   const s = useS()
   const n = answers.length
   const count = (f: (a: SurveyAnswer) => boolean) => answers.filter(f).length
   const pct = (k: number, of: number) => (of ? Math.round((k / of) * 100) : 0)
-  const tried = answers.filter((a) => a.try !== 'no')
   const no = answers.filter((a) => a.try === 'no')
   const Row = ({ label, k, of }: { label: string; k: number; of: number }) => (
     <li className="d-sv-row">
@@ -133,20 +132,9 @@ function SurveyCard({ answers }: { answers: SurveyAnswer[] }) {
             <h4>{s('svQTry')}</h4>
             <ul>
               <Row label={s('svTryYes')} k={count((a) => a.try === 'yes')} of={n} />
-              <Row label={s('svTryMaybe')} k={count((a) => a.try === 'maybe')} of={n} />
               <Row label={s('svTryNo')} k={no.length} of={n} />
             </ul>
           </div>
-          {tried.length > 0 && (
-            <div>
-              <h4>{s('svQMorning')}</h4>
-              <ul>
-                <Row label={s('svMorningYes')} k={tried.filter((a) => a.morning === 'yes').length} of={tried.length} />
-                <Row label={s('svMorningOther')} k={tried.filter((a) => a.morning === 'other').length} of={tried.length} />
-                <Row label={s('svMorningUnsure')} k={tried.filter((a) => a.morning === 'unsure').length} of={tried.length} />
-              </ul>
-            </div>
-          )}
           {no.length > 0 && (
             <div>
               <h4>{s('svInstead')}</h4>
@@ -159,7 +147,7 @@ function SurveyCard({ answers }: { answers: SurveyAnswer[] }) {
           {comments.length > 0 && (
             <div>
               <h4>{s('svComments')}</h4>
-              <ul className="d-sv-comments">{comments.map((a) => <li key={a.order}><small>{a.try === 'no' ? s('svTryNo') : a.try === 'yes' ? s('svTryYes') : s('svTryMaybe')}</small> “{a.comment}”</li>)}</ul>
+              <ul className="d-sv-comments">{comments.map((a) => <li key={a.order}><small>{a.try === 'no' ? s('svTryNo') : s('svTryYes')}</small> “{a.comment}”</li>)}</ul>
             </div>
           )}
         </div>

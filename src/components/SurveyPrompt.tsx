@@ -3,15 +3,16 @@ import { createPortal } from 'react-dom'
 import { useLang } from '../i18n'
 import { useMyOrders } from '../account'
 import { SURVEY_TAGS, markSurveyDone, sendSurvey, surveyDone, surveySeen } from '../survey'
-import type { Morning, Try } from '../survey'
+import type { Try } from '../survey'
 import { useS } from '../staff/strings'
 import type { SKey } from '../staff/strings'
 
 /*
- * The lentil soup survey (owner, 2026-12-10): it pops up after the customer places an online order, once the order's
- * own window (the thank-you and tracking) is closed. Asked once per customer: Send or Not now, either way not
+ * The lentil soup survey (owner, 2026-12-10): it pops up as soon as the customer places an online order, over the
+ * order's thank-you and tracking, which show once it is answered or closed. Asked once per customer: Send or Not now, either way not
  * again, on this device nor for the same phone number on another order or device (owner, 2026-12-10; survey.ts).
- * Would you try it? → yes / maybe: in the morning offer? → no: what would you like instead? An optional comment.
+ * Would you try it? yes / no; no: what would you like instead? An optional comment. (Maybe and the morning-offer
+ * question were taken out on the owner's word, 2026-12-10.)
  */
 const LOADED = Date.now() // only an order placed on this visit asks
 
@@ -22,32 +23,27 @@ export function SurveyPrompt() {
   const fresh = orders.find((o) => o.at >= LOADED)
   const [open, setOpen] = useState(false)
   const [answer, setAnswer] = useState<Try | null>(null)
-  const [morning, setMorning] = useState<Morning | null>(null)
   const [tags, setTags] = useState<string[]>([])
   const [comment, setComment] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
-  // a new order on this visit, not answered before: wait until no other window is open, then ask
+  // a new order on this visit, not answered before: asked at once, before the order's tracking
   useEffect(() => {
     if (!fresh || open || surveyDone()) return
     let stop = false
-    const id = setInterval(() => {
-      if (document.querySelector('.modal-overlay')) return
-      clearInterval(id)
-      // the same number answered or skipped before (another order or device): not asked again
-      void surveySeen(fresh).then((seen) => { if (stop) return; if (seen) markSurveyDone(); else setOpen(true) })
-    }, 1200)
-    return () => { stop = true; clearInterval(id) }
+    // the same number answered or skipped before (another order or device): not asked again
+    void surveySeen(fresh).then((seen) => { if (stop) return; if (seen) markSurveyDone(); else setOpen(true) })
+    return () => { stop = true }
   }, [fresh, open])
   if (!open || !fresh) return null
 
   const close = () => { if (!sent) void sendSurvey(fresh, { try: 'skip', tags: [], lang }); setOpen(false) } // Not now: kept, so not asked again
   const toggle = (id: string) => setTags((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))
-  const ready = !!answer && (answer === 'no' ? tags.length > 0 || comment.trim().length > 0 : !!morning)
+  const ready = !!answer && (answer === 'yes' || tags.length > 0 || comment.trim().length > 0)
   const send = async () => {
     if (!answer || busy) return
     setBusy(true)
-    await sendSurvey(fresh, { try: answer, morning: morning ?? undefined, tags, comment, lang })
+    await sendSurvey(fresh, { try: answer, tags, comment, lang })
     setBusy(false)
     setSent(true)
   }
@@ -56,7 +52,7 @@ export function SurveyPrompt() {
   )
 
   return createPortal(
-    <div className="modal-overlay" onClick={close}>
+    <div className="modal-overlay survey-overlay" onClick={close}>
       <div className="modal feedback-box survey-box" role="dialog" aria-modal="true" aria-labelledby="sv-title" onClick={(e) => e.stopPropagation()}>
         {sent ? (
           <>
@@ -73,20 +69,8 @@ export function SurveyPrompt() {
             <p className="sv-q">{s('svQTry')}</p>
             <div className="sv-opts" role="radiogroup" aria-label={s('svQTry')}>
               <Opt v="yes" on={answer} set={setAnswer} label={s('svTryYes')} />
-              <Opt v="maybe" on={answer} set={setAnswer} label={s('svTryMaybe')} />
               <Opt v="no" on={answer} set={setAnswer} label={s('svTryNo')} />
             </div>
-
-            {(answer === 'yes' || answer === 'maybe') && (
-              <>
-                <p className="sv-q">{s('svQMorning')}</p>
-                <div className="sv-opts" role="radiogroup" aria-label={s('svQMorning')}>
-                  <Opt v="yes" on={morning} set={setMorning} label={s('svMorningYes')} />
-                  <Opt v="other" on={morning} set={setMorning} label={s('svMorningOther')} />
-                  <Opt v="unsure" on={morning} set={setMorning} label={s('svMorningUnsure')} />
-                </div>
-              </>
-            )}
 
             {answer === 'no' && (
               <>

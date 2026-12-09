@@ -2222,6 +2222,7 @@ body:has(.modal-overlay) .time-changer { display: none; }
 /* the customer's feedback window (owner, 2026-10-22) */
 .feedback-box { max-width: 26rem; width: min(92vw, 26rem); }
 .survey-box { text-align: center; }
+.survey-overlay { z-index: 300; } /* over the order's thank-you and tracking (2026-12-10) */
 .sv-eyebrow { margin: 0; color: #b36b2c; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.03em; }
 .sv-lead { margin-top: 0.2rem; }
 .sv-q { margin: 0.9rem 0 0.45rem; font-weight: 700; color: var(--navy); }

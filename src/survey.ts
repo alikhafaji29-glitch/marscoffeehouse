@@ -46,13 +46,20 @@ export async function sendSurvey(o: Order, a: { try: Try; morning?: Morning; tag
   }
   return false
 }
-/** the phone number on this order already answered or skipped the survey (any device); false when unsure */
+/** the phone number on this order already answered or skipped the survey (any device). The survey opens right after
+ *  the order is placed, so the order may still be on its way to the database: asked again a few times until it is
+ *  there; false when it never shows (asked anyway, the device's own memory still keeps it to once). */
 export async function surveySeen(o: Order): Promise<boolean> {
   if (!backendOn || !o.uid) return false
   const sb = o.clerk ? await getClerkClient() : await getClient()
   if (!sb || (!o.clerk && !(await ensureUser(sb)))) return false
-  const { data, error } = await sb.rpc('survey_seen', { p_survey: SURVEY, p_order: o.uid })
-  return !error && data === true
+  for (let i = 0; i < 8; i++) {
+    const { data, error } = await sb.rpc('survey_seen', { p_survey: SURVEY, p_order: o.uid })
+    if (error) return false
+    if (data !== null) return data === true
+    await new Promise((r) => setTimeout(r, 1200))
+  }
+  return false
 }
 /** the demo build's answers, newest first */
 export const localSurvey = (): SurveyAnswer[] => read<SurveyAnswer[]>(LOCAL, [])
