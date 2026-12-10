@@ -5,11 +5,11 @@ import { useLang } from '../i18n'
 import type { TKey } from '../i18n'
 import { MENU } from '../menu'
 import type { Deal, MenuItem } from '../menu'
-import { useCart } from '../cart'
 import { activeEvents, cotdFor, positiveOffer, useStaff } from '../staff/store'
 import type { EventX } from '../staff/store'
 import { mediaUrl, nameOf, photoOf, photoStyle } from '../menuAdmin'
 import { SEASON } from '../seasonCards'
+import { shopItems } from '../shop'
 import { CoffeeOfTheDay } from './CoffeeOfTheDay'
 import { PositiveHoursMark } from './PositiveHoursMark'
 import { FEATURES } from '../features'
@@ -74,11 +74,6 @@ function BuildAsk({ onClose, onMood, onBarista }: { onClose: () => void; onMood:
   )
 }
 
-const PRODUCTS: { key: TKey; price: number; img: string; bg: string }[] = [
-  { key: 'prodChocolate', price: 15000, img: PHOTOS.chocolate, bg: '#1f2f6b' },
-  { key: 'prodBouquet', price: 25000, img: PHOTOS.bouquet, bg: '#1d4f9a' },
-  { key: 'prodTeddy', price: 20000, img: PHOTOS.teddy, bg: '#28446f' },
-]
 
 /*
  * A row of cards that drifts right-to-left on its own and follows the finger: a native horizontal
@@ -177,8 +172,6 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   const xmas = xmasClock.active && festive() && customerBranch === XMAS_BRANCH
   // the Christmas reel: no Order now to the menu in the band or the header either (owner, 2026-12-08), as Positive Hours
   useEffect(() => { document.body.classList.toggle('xmas-on', xmas); return () => document.body.classList.remove('xmas-on') }, [xmas])
-  const { add } = useCart()
-  const [added, setAdded] = useState('')
   const [moodOpen, setMoodOpen] = useState(false)
   const [journey, setJourney] = useState(false) // the Based On Your Mood pop-up
   const [buildAsk, setBuildAsk] = useState(false) // Build Your Drink: mood or barista?
@@ -205,8 +198,10 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   }
   // "You might also like" in an item's side panel: the other cards of the same event (it listed the site's first three
   // campaign cards whatever the event held; owner, 2026-11-23: "it still shows the old new season")
-  const related = (except: string) => (evs.map((e) => seasonCards(e)).find((cs) => cs.some((c) => c.title === except)) ?? seasonCards()).filter((c) => c.title !== except).slice(0, 3).map((c) => ({ title: c.title, img: c.img, onClick: () => openItem(c.it, c.img, c.title) }))
-  const addProduct = (key: TKey, p: number) => { add({ name: t(key), price: p }, 1); setAdded(key); setTimeout(() => setAdded(''), 1600) }
+  // a sock from Mars Shop suggests the other socks (2026-12-10); an event's item, the other items of its event
+  const shopCards = () => shopItems().map((it) => ({ it, title: nameOf(it.name, lang), img: photoOf(it.name) ?? '' }))
+  const related = (except: string) => (shopCards().some((c) => c.title === except) ? shopCards() : evs.map((e) => seasonCards(e)).find((cs) => cs.some((c) => c.title === except)) ?? seasonCards()).filter((c) => c.title !== except).slice(0, 3).map((c) => ({ title: c.title, img: c.img, onClick: () => openItem(c.it, c.img, c.title) }))
+  const shop = shopItems() // Mars Shop: the branch's socks from the menu (2026-12-10)
 
   const hoursSlide = (
     <section key={'hours-' + (active ? 'live' : 'pre')} className={'slide slide-photo' + (active ? ' live' : '')} id="hours" aria-labelledby="hours-title" style={{ background: '#d9c9b0' }}>
@@ -330,29 +325,35 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
         </article>
       </section>
 
-      {/* 5. Shop: the owner's product photos drifting under a fixed title; Add puts the product in the order */}
-      {FEATURES.shop && <section className="slide slide-fav slide-shop" id="shop" aria-labelledby="shop-title">
-        <Track>
-          <div className="fav-set">
-              {PRODUCTS.map((p) => (
-                <article className="fav-card" key={p.key} style={{ background: p.bg }}>
-                  <img src={p.img} alt="" draggable={false} />
-                  <div className="fav-card-text">
-                    <h3>{t(p.key)}</h3>
-                    <p dir="ltr">{iqd(p.price)} IQD</p>
-                    <div className="pills">
-                      <button type="button" className="pill soft small" onClick={() => addProduct(p.key, p.price)}>{added === p.key ? t('shopAdded') : t('shopAdd')}</button>
-                    </div>
-                  </div>
-                </article>
-              ))}
+      {/* 5. Mars Shop (on since 2026-12-10): the branch's socks from the menu, laid out like the event sections; a tap
+          opens the item to order. The old sample products (chocolate box, bouquet, teddy) are gone. */}
+      {FEATURES.shop && shop.length > 0 && (
+        <section className="slide slide-fav season-ev" id="shop" aria-labelledby="shop-title">
+          <div className="slide-text fav-head">
+            <p className="eyebrow">{t('shopEyebrow')}</p>
+            <h2 className="slide-title" id="shop-title">{t('shopTitle')}</h2>
           </div>
-        </Track>
-        <div className="slide-text fav-head">
-          <p className="eyebrow">{t('shopEyebrow')}</p>
-          <h2 className="slide-title" id="shop-title">{t('shopTitle')}</h2>
-        </div>
-      </section>}
+          <Track>
+            <div className="fav-set">
+              {shop.map((it) => {
+                const title = nameOf(it.name, lang), img = photoOf(it.name) ?? ''
+                const open = () => openItem(it, img, title)
+                return (
+                  <article className="fav-card season-card light menu-pic" key={it.name} style={{ background: '#fff' }} onClick={open}>
+                    {img && <img src={img} alt="" draggable={false} style={photoStyle(it.name)} />}
+                    <div className="fav-card-text season-text">
+                      <div><h3>{title}</h3>{(() => { const p = Array.isArray(it.price) ? it.price[0] : it.price; return p ? <p className="shop-price" dir="ltr">{iqd(p)} IQD</p> : null })()}</div>
+                      <button type="button" className="season-plus" aria-label={`${t('orderNow')} ${title}`} onClick={(e) => { e.stopPropagation(); open() }}>
+                        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </Track>
+        </section>
+      )}
 
       {/* after 12:00 Positive Hours (pre-order) sits here: under Mars Shop, above the locations (owner, 2026-09-27) */}
       {!active && offerOn && hoursSlide}

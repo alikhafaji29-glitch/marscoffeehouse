@@ -1,3 +1,4 @@
+import { isShopItem } from '../shop'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLang } from '../i18n'
@@ -22,7 +23,7 @@ import { XMAS_CAT, XMAS_FREE_FROM, xmasTotal } from '../christmas'
  * once more after "Add to basket", as a step of their own; one who picked socks goes straight to the checkout.
  */
 const priceOf = (it: MenuItem) => (Array.isArray(it.price) ? it.price[0] : it.price)
-const isSocks = (name: string) => /sock|جوارب|گۆرەوی/i.test(name) || /sock/i.test(nameOf(name, 'en'))
+const isSocks = isShopItem
 
 export function XmasFlow({ onClose }: { onClose: () => void }) {
   const { t, lang } = useLang()
