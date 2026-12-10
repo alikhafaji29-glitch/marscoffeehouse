@@ -7,7 +7,7 @@ import type { MenuItem } from '../menu'
 import { MiniCup } from './MiniCup'
 import { IconSearch } from './Icons'
 import { DESC, TINT, categoryOf } from '../menuMeta'
-import { BRANCHES, activeEvent, branchLabel, setCustomerBranch, useStaff } from '../staff/store'
+import { BRANCHES, activeEvents, branchLabel, setCustomerBranch, useStaff } from '../staff/store'
 import { categoryName, itemState, nameOf, photoOf, photoStyle } from '../menuAdmin'
 import type { BranchId } from '../staff/store'
 import { useS } from '../staff/strings'
@@ -85,10 +85,10 @@ export function MenuSection({ onPick, gift = false }: { onPick: (item: MenuItem)
   const u = useS()
   const staff = useStaff()
   // the New Season section is the dashboard's active event: its items, its name, its promo strip; without one it is left out
-  const event = activeEvent()
+  const events = activeEvents() // several may run (2026-12-10): the section carries all their names, and each promo shows
   // an item the chosen branch does not sell is left out (menuAdmin.ts marks it hidden)
   const sections = ORDER_MENU.map((c) => ({ id: c.id, items: c.items.filter((i) => !i.hidden) })).filter((c) => c.items.length)
-  const sectionName = (id: string) => (id === 'season' && event?.name[lang]) || catLabel(id, lang)
+  const sectionName = (id: string) => (id === 'season' && events.map((e) => e.name[lang] || e.name.en).filter(Boolean).join(' · ')) || catLabel(id, lang)
   // the menu is a list of sections first; a tap opens one, "‹ All sections" goes back (owner, 2026-10-22: "make the main
   // menu as sections like positive hours"; it was one long page with a tab row following the scroll)
   const [open, setOpen] = useState(() => takeMenuSection())
@@ -117,7 +117,7 @@ export function MenuSection({ onPick, gift = false }: { onPick: (item: MenuItem)
           <a href="#menu" className="link-btn">{t('giftCancel')}</a>
         </div>
       )}
-      {event?.promo[lang] && !gift && <p className="promo-strip" role="note">{event.promo[lang]}</p>}
+      {!gift && events.filter((e) => e.promo[lang]).map((e) => <p key={e.id} className="promo-strip" role="note">{e.promo[lang]}</p>)}
       <div className="order-top">
         <div className="order-bar">
           <button type="button" className={'order-search-btn' + (searching ? ' on' : '')} aria-label={t('searchMenu')} aria-expanded={searching} onClick={() => { setSearching((v) => !v); if (searching) setQ('') }}><IconSearch /></button>

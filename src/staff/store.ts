@@ -151,10 +151,11 @@ function apply() {
   version++
   listeners.forEach((fn) => fn())
 }
-/** the New Season section = the active event's items (menuAdmin.ts asks again when staff add an item an event names) */
+/** the New Season section = the running events' items, each once (menuAdmin.ts asks again when staff add an item an
+ *  event names); several events may run since 2026-12-10 */
 export function refreshSeason() {
-  const ev = activeEvent()
-  if (season) season.items = ev ? ev.items.map((n) => ITEMS.find((i) => i.name === n)).filter((x): x is MenuItem => !!x) : []
+  const names = [...new Set(activeEvents().flatMap((e) => e.items))]
+  if (season) season.items = names.map((n) => ITEMS.find((i) => i.name === n)).filter((x): x is MenuItem => !!x)
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
@@ -265,6 +266,8 @@ export function eventsFor(b: BranchId = state.customerBranch): EventX[] { return
 /** the dashboard's branch gets a new list of events (sent to the database with the branch's other settings) */
 export const setEvents = (fn: (list: EventX[]) => EventX[]) => update((st) => ({ settings: { ...st.settings, [st.branch]: { ...settingsFor(st.branch), events: fn(eventsFor(st.branch)) } } }))
 export function activeEvent(b?: BranchId): EventX | undefined { return eventsFor(b).find((e) => e.active && e.items.length) } // a declaration: apply() runs before this line
+/** every event running for the branch, in the dashboard's order (owner, 2026-12-10: "allow more than 1 event") */
+export function activeEvents(b?: BranchId): EventX[] { return eventsFor(b).filter((e) => e.active && e.items.length) }
 /** a branch's offers: the customer's branch on the website, the dashboard's branch when it passes `data.branch` */
 export function offersFor(b: BranchId = state.customerBranch): Offer[] { return state.offers[b] ?? [] } // a declaration: apply() runs before this line
 export const positiveOffer = (b?: BranchId): Offer | undefined => offersFor(b).find((o) => o.id === 'positive')

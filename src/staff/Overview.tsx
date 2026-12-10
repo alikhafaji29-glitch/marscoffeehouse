@@ -5,7 +5,7 @@ import type { Order } from '../account'
 import { hmText, isActive, isCancelled, useNow } from '../orders'
 import { outCount, useMenuVersion } from '../menuAdmin'
 import { OrderCard } from './Orders'
-import { activeEvent, branchName, positiveOffer, settingsFor, useStaff } from './store'
+import { activeEvents, branchName, positiveOffer, settingsFor, useStaff } from './store'
 import { useS } from './strings'
 import type { SKey } from './strings'
 import { useRemote } from './remote'
@@ -29,7 +29,7 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
   const active = orders.filter((o) => isActive(o) && f.byText(o))
   const dayLabel = f.day ? new Date(f.day + 'T12:00').toLocaleDateString(lang === 'ku' ? 'ckb' : lang, { day: 'numeric', month: 'short' }) : ''
   const offer = positiveOffer(data.branch)
-  const ev = activeEvent(data.branch)
+  const evs = activeEvents(data.branch)
   const set = settingsFor(data.branch)
   // customer feedback for this branch: the database's (signed-in staff) or this browser's (the demo build)
   const remote = useRemote()
@@ -64,7 +64,7 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
             <li>
               <Fact to="events">
                 <span>{s('navEvents')}</span>
-                <b className={ev ? 'ok' : 'off'}>{ev ? ev.name[lang] || ev.name.en : s('noneActive')}</b>
+                <b className={evs.length ? 'ok' : 'off'}>{evs.length ? evs.map((e) => e.name[lang] || e.name.en).join(' · ') : s('noneActive')}</b>
               </Fact>
             </li>
             <li>
