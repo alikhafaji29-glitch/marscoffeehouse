@@ -285,7 +285,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
         if (!cards.length) return null
         // the first keeps the old anchor (#seasonal links); the others their own; a second event's heading is its name
         return (
-          <section key={ev.id} className="slide slide-fav" id={k ? 'seasonal-' + ev.id : 'seasonal'} aria-labelledby={'fav-title-' + ev.id}>
+          <section key={ev.id} className="slide slide-fav season-ev" id={k ? 'seasonal-' + ev.id : 'seasonal'} aria-labelledby={'fav-title-' + ev.id}>
             <div className="slide-text fav-head">
               <p className="eyebrow">{ev.eyebrow?.[lang] || ev.eyebrow?.en || t('coffeeEyebrow')}</p>
               <h2 className="slide-title" id={'fav-title-' + ev.id}>{ev.title?.[lang] || ev.title?.en || (k ? ev.name[lang] || ev.name.en : t('seasonEyebrow'))}</h2>
