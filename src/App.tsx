@@ -18,6 +18,7 @@ import { FEATURES } from './features'
 import { CartProvider } from './cart'
 import { BranchPicker } from './components/BranchPicker'
 import { FeedbackPrompt } from './components/FeedbackPrompt'
+import { SurveyPrompt } from './components/SurveyPrompt'
 import { useMenuVersion } from './menuAdmin'
 import type { Deal, MenuItem } from './menu'
 
@@ -156,6 +157,8 @@ export default function App() {
       {combo && <ComboFlow offerId={combo} onClose={() => setCombo('')} />}
       <BranchPicker />
       <FeedbackPrompt />
+      {/* the lentil soup survey stays on the test copy until the owner says otherwise (2026-12-10: "test site only") */}
+      {!/(^|\.)marscoffeehouse\.com$/.test(location.hostname) && <SurveyPrompt />}
     </CartProvider>
   )
 }

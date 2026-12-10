@@ -2221,6 +2221,21 @@ body:has(.modal-overlay) .time-changer { display: none; }
 .osection .combo-sections-back { margin-bottom: 0.2rem; }
 /* the customer's feedback window (owner, 2026-10-22) */
 .feedback-box { max-width: 26rem; width: min(92vw, 26rem); }
+.survey-box { text-align: center; }
+.survey-overlay { z-index: 300; } /* over the order's thank-you and tracking (2026-12-10) */
+.sv-eyebrow { margin: 0; color: #b36b2c; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.03em; }
+.sv-lead { margin-top: 0.2rem; }
+.sv-q { margin: 0.9rem 0 0.45rem; font-weight: 700; color: var(--navy); }
+.sv-opts { display: grid; gap: 0.45rem; }
+.sv-opt { min-height: 44px; padding: 0.6rem 0.9rem; border-radius: 14px; border: 1.5px solid rgba(17, 38, 75, 0.2); background: #fff; color: var(--navy); font: 600 0.95rem/1.2 var(--font-sans); cursor: pointer; }
+.sv-opt.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.survey-box .fb-comment { margin-top: 0.8rem; }
+.sv-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.45rem; direction: ltr; }
+.sv-num { min-height: 48px; border-radius: 14px; border: 1.5px solid rgba(17, 38, 75, 0.2); background: #fff; color: var(--navy); font: 700 1.15rem/1 var(--font-sans); cursor: pointer; }
+.sv-num.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.sv-scale-ends { display: flex; justify-content: space-between; margin: 0.35rem 0 0; font-size: 0.78rem; font-weight: 600; color: var(--ink-soft, #5b6478); direction: ltr; }
+.sv-scale-ends span:last-child { text-align: right; }
+.sv-preview { margin: -0.2rem 0 0.4rem; font-size: 0.75rem; font-weight: 700; color: #b8562a; text-transform: uppercase; letter-spacing: 0.04em; }
 .fb-stars { display: flex; justify-content: center; gap: 0.3rem; }
 .fb-stars button { font-size: 2.1rem; line-height: 1; width: 2.8rem; height: 2.8rem; border: none; background: none; color: rgba(255, 255, 255, 0.55); cursor: pointer; padding: 0; transition: transform 0.12s, color 0.12s; }
 .fb-stars button.on { color: #ffd34d; text-shadow: 0 1px 4px rgba(32, 52, 105, 0.35); }

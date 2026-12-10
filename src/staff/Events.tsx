@@ -11,7 +11,8 @@ import { SEASON } from '../seasonCards'
 import { Field, I, Modal, Switch } from './ui'
 
 /* Events, after the live panel: limited-time seasonal menus. The active event is the website's New Season section
- * (its name, its items) and its promo text shows as a strip on top of the menu. One event runs at a time.
+ * (its name, its items) and its promo text shows as a strip on top of the menu. Several may run at once since
+ * 2026-12-10 (owner: "allow more than 1 event"): each running event is a section of its own on Home.
  * Since 2026-11-23 (owner: "let the new season to be able to be edited, and to change commercial images") a branch's
  * events are kept with its settings in the database, so an edit reaches every customer; the event also carries Home's
  * heading, the small line above it, and a card picture per item. */
@@ -215,9 +216,9 @@ export function Events() {
   const [edit, setEdit] = useState<{ ev: EventX; isNew: boolean } | null>(null)
   const [open, setOpen] = useState('')
   const [sure, setSure] = useState('')
-  // one event at a time: switching one on switches the others off
+  // each event on or off by itself: several may run at once (2026-12-10)
   const events = eventsFor(data.branch)
-  const toggle = (id: string, on: boolean) => setEvents((list) => list.map((e) => ({ ...e, active: e.id === id ? on : on ? false : e.active })))
+  const toggle = (id: string, on: boolean) => setEvents((list) => list.map((e) => (e.id === id ? { ...e, active: on } : e)))
   const remove = (id: string) => { if (sure !== id) { setSure(id); return } setEvents((list) => list.filter((e) => e.id !== id)); setSure('') }
   return (
     <>

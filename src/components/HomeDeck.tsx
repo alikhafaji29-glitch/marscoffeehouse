@@ -6,7 +6,8 @@ import type { TKey } from '../i18n'
 import { MENU } from '../menu'
 import type { Deal, MenuItem } from '../menu'
 import { useCart } from '../cart'
-import { activeEvent, cotdFor, positiveOffer, useStaff } from '../staff/store'
+import { activeEvents, cotdFor, positiveOffer, useStaff } from '../staff/store'
+import type { EventX } from '../staff/store'
 import { mediaUrl, nameOf, photoOf, photoStyle } from '../menuAdmin'
 import { SEASON } from '../seasonCards'
 import { CoffeeOfTheDay } from './CoffeeOfTheDay'
@@ -89,10 +90,10 @@ const PRODUCTS: { key: TKey; price: number; img: string; bg: string }[] = [
  * portrait crops, wide screens the full-frame versions; reduced motion keeps the photo.
  * Since 2026-12-06 one reel (owner's "ساندويش حلوم مينا": the Mars bag, a halloumi sandwich and an iced coffee outside);
  * the wide cut is the portrait reel centred over a blurred copy of itself. */
-const HOURS_CLIPS_PHONE = ['/assets/featured/hours-reel.mp4']
-const HOURS_CLIPS_WIDE = ['/assets/featured/hours-reel-wide.mp4']
-const HOURS_POSTER_PHONE = '/assets/featured/hours-reel.jpg'
-const HOURS_POSTER_WIDE = '/assets/featured/hours-reel-wide.jpg'
+const HOURS_CLIPS_PHONE = ['/assets/featured/hours-reel-hd.mp4']
+const HOURS_CLIPS_WIDE = ['/assets/featured/hours-reel-hd-wide.mp4']
+const HOURS_POSTER_PHONE = '/assets/featured/hours-reel-hd.jpg'
+const HOURS_POSTER_WIDE = '/assets/featured/hours-reel-hd-wide.jpg'
 // Lunch Hours (owner, 2026-09-27): the owner's lunch reel; the phone cut follows the food shot by shot, the mute icon is blurred
 const LUNCH_CLIPS_PHONE = ['/assets/featured/lunch-hours.mp4']
 const LUNCH_CLIPS_WIDE = ['/assets/featured/lunch-hours-wide.mp4']
@@ -191,8 +192,9 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   const openItem = (it: MenuItem, img: string, title: string) => setPanel({ kind: 'item', item: it, img, title })
   // the New Season cards: the branch's active event's items, each with its picture (staff's, else the campaign photo
   // that came with the site, else its menu photo) and its name in the customer's language
-  const seasonCards = () => {
-    const ev = activeEvent()
+  // several events may run since 2026-12-10 (owner: "allow more than 1 event"): one section each, in the dashboard's order
+  const evs = activeEvents()
+  const seasonCards = (ev: EventX | undefined = evs[0]) => {
     if (!ev) return []
     return ev.items.map((n) => {
       const it = item(n)
@@ -203,7 +205,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   }
   // "You might also like" in an item's side panel: the other cards of the same event (it listed the site's first three
   // campaign cards whatever the event held; owner, 2026-11-23: "it still shows the old new season")
-  const related = (except: string) => seasonCards().filter((c) => c.title !== except).slice(0, 3).map((c) => ({ title: c.title, img: c.img, onClick: () => openItem(c.it, c.img, c.title) }))
+  const related = (except: string) => (evs.map((e) => seasonCards(e)).find((cs) => cs.some((c) => c.title === except)) ?? seasonCards()).filter((c) => c.title !== except).slice(0, 3).map((c) => ({ title: c.title, img: c.img, onClick: () => openItem(c.it, c.img, c.title) }))
   const addProduct = (key: TKey, p: number) => { add({ name: t(key), price: p }, 1); setAdded(key); setTimeout(() => setAdded(''), 1600) }
 
   const hoursSlide = (
@@ -278,16 +280,15 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
           The branch's active event (dashboard → Events) decides it since 2026-11-23: its items are the cards, each with
           the picture staff uploaded for it, else the campaign photo that came with the site, else its menu photo; the
           heading and the small line above it are the event's when staff typed them. */}
-      {(() => {
-        const ev = activeEvent()
-        if (!ev) return null
-        const cards = seasonCards()
+      {evs.map((ev, k) => {
+        const cards = seasonCards(ev)
         if (!cards.length) return null
+        // the first keeps the old anchor (#seasonal links); the others their own; a second event's heading is its name
         return (
-          <section className="slide slide-fav" id="seasonal" aria-labelledby="fav-title">
+          <section key={ev.id} className="slide slide-fav" id={k ? 'seasonal-' + ev.id : 'seasonal'} aria-labelledby={'fav-title-' + ev.id}>
             <div className="slide-text fav-head">
               <p className="eyebrow">{ev.eyebrow?.[lang] || ev.eyebrow?.en || t('coffeeEyebrow')}</p>
-              <h2 className="slide-title" id="fav-title">{ev.title?.[lang] || ev.title?.en || t('seasonEyebrow')}</h2>
+              <h2 className="slide-title" id={'fav-title-' + ev.id}>{ev.title?.[lang] || ev.title?.en || (k ? ev.name[lang] || ev.name.en : t('seasonEyebrow'))}</h2>
             </div>
             <Track>
               <div className="fav-set">
@@ -310,7 +311,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
             </Track>
           </section>
         )
-      })()}
+      })}
 
       {/* Coffee of the day (owner, 2026-10-23): a slide like New this season with Mars' photos (CoffeeOfTheDay.tsx) */}
       <CoffeeOfTheDay items={cotdItems} onPick={onPick} Shelf={Track} />
