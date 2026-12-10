@@ -90,10 +90,10 @@ const PRODUCTS: { key: TKey; price: number; img: string; bg: string }[] = [
  * portrait crops, wide screens the full-frame versions; reduced motion keeps the photo.
  * Since 2026-12-06 one reel (owner's "ساندويش حلوم مينا": the Mars bag, a halloumi sandwich and an iced coffee outside);
  * the wide cut is the portrait reel centred over a blurred copy of itself. */
-const HOURS_CLIPS_PHONE = ['/assets/featured/hours-reel.mp4']
-const HOURS_CLIPS_WIDE = ['/assets/featured/hours-reel-wide.mp4']
-const HOURS_POSTER_PHONE = '/assets/featured/hours-reel.jpg'
-const HOURS_POSTER_WIDE = '/assets/featured/hours-reel-wide.jpg'
+const HOURS_CLIPS_PHONE = ['/assets/featured/hours-reel-hd.mp4']
+const HOURS_CLIPS_WIDE = ['/assets/featured/hours-reel-hd-wide.mp4']
+const HOURS_POSTER_PHONE = '/assets/featured/hours-reel-hd.jpg'
+const HOURS_POSTER_WIDE = '/assets/featured/hours-reel-hd-wide.jpg'
 // Lunch Hours (owner, 2026-09-27): the owner's lunch reel; the phone cut follows the food shot by shot, the mute icon is blurred
 const LUNCH_CLIPS_PHONE = ['/assets/featured/lunch-hours.mp4']
 const LUNCH_CLIPS_WIDE = ['/assets/featured/lunch-hours-wide.mp4']
