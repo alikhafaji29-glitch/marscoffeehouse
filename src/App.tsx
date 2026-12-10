@@ -157,7 +157,8 @@ export default function App() {
       {combo && <ComboFlow offerId={combo} onClose={() => setCombo('')} />}
       <BranchPicker />
       <FeedbackPrompt />
-      <SurveyPrompt />
+      {/* the lentil soup survey stays on the test copy until the owner says otherwise (2026-12-10: "test site only") */}
+      {!/(^|\.)marscoffeehouse\.com$/.test(location.hostname) && <SurveyPrompt />}
     </CartProvider>
   )
 }
