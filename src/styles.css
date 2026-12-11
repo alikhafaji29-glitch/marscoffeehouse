@@ -2470,3 +2470,6 @@ body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 .xmas-skip { align-self: center; background: none; border: 0; padding: 0.25rem 0.5rem; color: var(--ink-soft, #5b6478); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @keyframes xmas-stripes { from { background-position: 0 0; } to { background-position: 18px 0; } }
 @media (prefers-reduced-motion: reduce) { .xmas-bar span { animation: none; transition: none; } }
+
+/* Mars Shop on Home (2026-12-10): the price under the product's name, in the card's white text */
+.season-ev .season-text .shop-price { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 600; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3); }

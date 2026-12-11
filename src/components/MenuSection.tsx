@@ -5,6 +5,7 @@ import type { Lang } from '../i18n'
 import { MENU, ORDER_MENU, CURATED } from '../menu'
 import type { MenuItem } from '../menu'
 import { MiniCup } from './MiniCup'
+import { isShopItem } from '../shop'
 import { IconSearch } from './Icons'
 import { DESC, TINT, categoryOf } from '../menuMeta'
 import { BRANCHES, activeEvents, branchLabel, setCustomerBranch, useStaff } from '../staff/store'
@@ -87,7 +88,8 @@ export function MenuSection({ onPick, gift = false }: { onPick: (item: MenuItem)
   // the New Season section is the dashboard's active event: its items, its name, its promo strip; without one it is left out
   const events = activeEvents() // several may run (2026-12-10): the section carries all their names, and each promo shows
   // an item the chosen branch does not sell is left out (menuAdmin.ts marks it hidden)
-  const sections = ORDER_MENU.map((c) => ({ id: c.id, items: c.items.filter((i) => !i.hidden) })).filter((c) => c.items.length)
+  // Mars Shop's products (the socks) are sold from the shop on Home, not listed here (2026-12-10)
+  const sections = ORDER_MENU.map((c) => ({ id: c.id, items: c.items.filter((i) => !i.hidden && !isShopItem(i.name)) })).filter((c) => c.items.length)
   const sectionName = (id: string) => (id === 'season' && events.map((e) => e.name[lang] || e.name.en).filter(Boolean).join(' · ')) || catLabel(id, lang)
   // the menu is a list of sections first; a tap opens one, "‹ All sections" goes back (owner, 2026-10-22: "make the main
   // menu as sections like positive hours"; it was one long page with a tab row following the scroll)
@@ -95,7 +97,7 @@ export function MenuSection({ onPick, gift = false }: { onPick: (item: MenuItem)
   const [searching, setSearching] = useState(false)
   const [q, setQ] = useState('')
   const query = q.trim().toLowerCase()
-  const results = query ? MENU.flatMap((c) => c.items.filter((i) => !i.hidden && [i.name, ...Object.values(itemState(i.name)?.names ?? {})].some((n) => n.toLowerCase().includes(query))).map((i) => ({ item: i, cat: c.id }))) : [] // any language
+  const results = query ? MENU.flatMap((c) => c.items.filter((i) => !i.hidden && !isShopItem(i.name) && [i.name, ...Object.values(itemState(i.name)?.names ?? {})].some((n) => n.toLowerCase().includes(query))).map((i) => ({ item: i, cat: c.id }))) : [] // any language
   const shown = sections.find((c) => c.id === open)
   // a section that left the menu (a branch switch, an event ended) goes back to the list
   useEffect(() => { if (open && !shown) setOpen('') }, [open, shown])

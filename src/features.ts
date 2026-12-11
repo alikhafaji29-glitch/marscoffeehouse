@@ -5,7 +5,7 @@
  */
 export const FEATURES = {
   lunchHours: false, // the Lunch Hours slide (12:00 to 17:00) and its pre-order slide
-  shop: false, // Mars Shop: the gift products on Home
+  shop: true, // Mars Shop on Home: the Mars socks from the menu (on since 2026-12-10)
   barista: false, // Be the barista: the six drink-making games. The mood game stays.
   wallet: false, // the wallet in the account (balance, top-ups) and "Pay with wallet" at checkout: demo money
   gifts: false, // Surprise Your Friend (#gift), gift cards, Gifts for you, gift links
