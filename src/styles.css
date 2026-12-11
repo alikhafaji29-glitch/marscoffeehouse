@@ -2451,9 +2451,10 @@ body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 .xmas-bar span { display: block; height: 100%; border-radius: inherit; transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s;
   background-color: var(--navy); background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.22) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.22) 50%, rgba(255, 255, 255, 0.22) 75%, transparent 75%, transparent);
   background-size: 18px 18px; animation: xmas-stripes 0.9s linear infinite; }
-.xmas-progress.done .xmas-bar span { background-color: #1f7a4d; }
+/* full: a candy cane, red and white stripes (owner, 2026-12-11) */
+.xmas-progress.done .xmas-bar span { background-color: #c8102e; background-image: linear-gradient(45deg, #fff 25%, transparent 25%, transparent 50%, #fff 50%, #fff 75%, transparent 75%, transparent); box-shadow: inset 0 0 0 1px rgba(200, 16, 46, 0.35); }
 .xmas-progress-text { margin: 0; display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.88rem; font-weight: 600; color: var(--navy); }
-.xmas-progress.done .xmas-progress-text { color: #1f7a4d; }
+.xmas-progress.done .xmas-progress-text { color: #b3122b; }
 .xmas-progress-text small { color: var(--ink-soft, #5b6478); font-weight: 600; white-space: nowrap; }
 .xmas-fee-note { display: block; margin-top: 0.2rem; color: #b8562a; font-weight: 700; }
 .xmas-socks-lead { margin: 0 0 0.9rem; font-size: 1rem; line-height: 1.45; color: var(--navy); }

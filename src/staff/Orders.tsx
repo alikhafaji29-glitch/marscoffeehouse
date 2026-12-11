@@ -322,6 +322,7 @@ export function orderText(o: Order, L: Lang): string {
   // items added from the menu after the combos (2026-10-28) come under their own heading
   for (const g of gs) { if (g.combo) lines.push(sIn(L, 'comboN', { n: g.combo })); else if (gs.some((x) => x.combo)) lines.push(sIn(L, 'comboMoreHead')); for (const x of g.lines) lines.push('• ' + x) }
   if (o.note) lines.push('', `${dict[L].orderNote}: ${o.note}`)
+  if (o.serviceFee) lines.push('', sIn(L, 'inclFee', { n: iqd(o.serviceFee) }))
   lines.push('', o.replenish ? sIn(L, 'repFree') : o.pay === 'wallet' ? dict[L].paidByWallet : sIn(L, 'waCollect', { n: iqd(o.total) }))
   return lines.join('\n')
 }
@@ -391,7 +392,7 @@ export function useReceiptText(): (o: Order) => ReceiptText {
     note: t('orderNote'),
     deliverTo: o.giftTo ? `${t('giftFor')} ${o.giftTo}` : s('secDeliverTo'),
     pay: o.replenish ? `${s('repBadge')} · ${s('repFor', { code: o.replenish.ofCode, reason: s(('repR_' + o.replenish.reason) as SKey) })}` : o.pay === 'wallet' ? t('paidByWallet') : o.fulfil === 'delivery' ? t('payOnDelivery') : t('payAtPickup'),
-    fee: [o.freeDelivery ? s('freeDelivery') : o.deliveryFeeDue ? s('deliveryFeeDue') : '', o.offer?.fee ? s('inclFee', { n: iqd(o.offer.fee) }) : '', o.discount ? `${discText(o, s)} · ${s('discWas', { n: iqd(o.discount.before) })}` : ''].filter(Boolean).join(' · ') || undefined,
+    fee: [o.freeDelivery ? s('freeDelivery') : o.deliveryFeeDue ? s('deliveryFeeDue') : '', o.offer?.fee ? s('inclFee', { n: iqd(o.offer.fee) }) : '', o.serviceFee ? s('inclFee', { n: iqd(o.serviceFee) }) : '', o.discount ? `${discText(o, s)} · ${s('discWas', { n: iqd(o.discount.before) })}` : ''].filter(Boolean).join(' · ') || undefined,
     thanks: s('rcThanks'),
   })
 }
@@ -547,6 +548,7 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
         {o.discount && <> <s dir="ltr">{iqd(o.discount.before)}</s> · <span className="staff-disc">{discText(o, s)}</span></>}
         {' · '}{o.replenish ? s('repFree') : o.pay === 'wallet' ? t('paidByWallet') : o.fulfil === 'delivery' ? t('payOnDelivery') : t('payAtPickup')}
         {o.offer?.fee ? <> · {s('inclFee', { n: iqd(o.offer.fee) })}</> : null}
+        {o.serviceFee ? <> · {s('inclFee', { n: iqd(o.serviceFee) })}</> : null}
       </p>
       {!o.replenish && !cancelled && ['received', 'preparing', 'done'].includes(o.status ?? 'received') && <DiscountBox o={o} />}
       <div className="staff-acts" role="group">
