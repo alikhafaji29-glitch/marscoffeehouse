@@ -7,8 +7,8 @@ import { useLang } from '../i18n'
  * description, an underlined primary action + "See the menu", and a "You might also like" row.
  */
 export interface Related { title: string; img: string; onClick: () => void }
-export function SidePanel({ title, img, desc, primary, onPrimary, related = [], onClose }: {
-  title: string; img: string; desc: string; primary: string; onPrimary: () => void; related?: Related[]; onClose: () => void
+export function SidePanel({ title, img, desc, primary, onPrimary, related = [], relatedTitle, onClose }: {
+  title: string; img: string; desc: string; primary: string; onPrimary: () => void; related?: Related[]; relatedTitle?: string; onClose: () => void
 }) {
   const { t } = useLang()
   useEffect(() => {
@@ -31,7 +31,7 @@ export function SidePanel({ title, img, desc, primary, onPrimary, related = [], 
           </div>
           {related.length > 0 && (
             <div className="side-panel-related">
-              <p className="side-panel-related-title">{t('alsoLike')}</p>
+              <p className="side-panel-related-title">{relatedTitle ?? t('alsoLike')}</p>
               <div className="side-panel-related-row">
                 {related.map((r) => (
                   <button type="button" key={r.title} className="related-card" onClick={r.onClick} aria-label={r.title}>

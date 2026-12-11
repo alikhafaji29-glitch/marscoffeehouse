@@ -25,7 +25,7 @@ import { PHOTOS } from '../photos'
 import { Logo } from './Header'
 import { useS } from '../staff/strings'
 import { iqd } from '../account'
-import { festive, XMAS_BRANCH, XMAS_HOURS } from '../christmas'
+import { festive, isXmasBranch, XMAS_HOURS } from '../christmas'
 
 // Build Your Drink card photo: a finished iced build in the Mars cup (the builder's last frame)
 const BUILD_PHOTO = '/assets/featured/build.jpg'
@@ -169,7 +169,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   const lunch = FEATURES.lunchHours ? lunchClock : { active: false, text: '' } // hidden for launch (features.ts)
   const xmasClock = useCountdown(XMAS_HOURS)
   const [xmasOpen, setXmasOpen] = useState(false) // the Christmas Collection window (XmasFlow)
-  const xmas = xmasClock.active && festive() && customerBranch === XMAS_BRANCH
+  const xmas = xmasClock.active && festive() && isXmasBranch(customerBranch)
   // the Christmas reel: no Order now to the menu in the band or the header either (owner, 2026-12-08), as Positive Hours
   useEffect(() => { document.body.classList.toggle('xmas-on', xmas); return () => document.body.classList.remove('xmas-on') }, [xmas])
   const [moodOpen, setMoodOpen] = useState(false)
@@ -201,6 +201,9 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   // a sock from Mars Shop suggests the other socks (2026-12-10); an event's item, the other items of its event
   const shopCards = () => shopItems().map((it) => ({ it, title: nameOf(it.name, lang), img: photoOf(it.name) ?? '' }))
   const related = (except: string) => (shopCards().some((c) => c.title === except) ? shopCards() : evs.map((e) => seasonCards(e)).find((cs) => cs.some((c) => c.title === except)) ?? seasonCards()).filter((c) => c.title !== except).slice(0, 3).map((c) => ({ title: c.title, img: c.img, onClick: () => openItem(c.it, c.img, c.title) }))
+  // any other item's panel offers the socks as a gift instead of "You might also like" (owner, 2026-12-10: "put a phrase
+  // that refers to gift someone, and put the socks as options"); a sock's own panel still shows the other socks
+  const giftSocks = (except: string) => (shopCards().some((c) => c.title === except) ? [] : shopCards().filter((c) => !c.it.soldOut).map((c) => ({ title: c.title, img: c.img, onClick: () => openItem(c.it, c.img, c.title) })))
   const shop = shopItems() // Mars Shop: the branch's socks from the menu (2026-12-10)
 
   const hoursSlide = (
@@ -384,7 +387,8 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
           desc={DESC[panel.item.name] ? t(DESC[panel.item.name]) : ''}
           primary={t('orderNow')}
           onPrimary={() => { const it = panel.item; setPanel(null); onPick(it, { checkout: true }) }} // New this season: after Add to order, checkout (owner, 2026-09-28)
-          related={related(panel.title)}
+          related={giftSocks(panel.title).length ? giftSocks(panel.title) : related(panel.title)}
+          relatedTitle={giftSocks(panel.title).length ? t('giftSocks') : undefined}
           onClose={() => setPanel(null)}
         />
       )}
