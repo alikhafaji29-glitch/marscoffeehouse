@@ -10,6 +10,7 @@ import type { EventX } from '../staff/store'
 import { mediaUrl, nameOf, photoOf, photoStyle } from '../menuAdmin'
 import { SEASON } from '../seasonCards'
 import { shopItems } from '../shop'
+import { posterOf } from '../eventPosters'
 import { CoffeeOfTheDay } from './CoffeeOfTheDay'
 import { PositiveHoursMark } from './PositiveHoursMark'
 import { FEATURES } from '../features'
@@ -204,6 +205,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   // any other item's panel offers the socks as a gift instead of "You might also like" (owner, 2026-12-10: "put a phrase
   // that refers to gift someone, and put the socks as options"); a sock's own panel still shows the other socks
   const giftSocks = (except: string) => (shopCards().some((c) => c.title === except) ? [] : shopCards().filter((c) => !c.it.soldOut).map((c) => ({ title: c.title, img: c.img, onClick: () => openItem(c.it, c.img, c.title) })))
+  const [posterOpen, setPosterOpen] = useState<string[]>([]) // the events whose poster was tapped: their items show (eventPosters.ts)
   const shop = shopItems() // Mars Shop: the branch's socks from the menu (2026-12-10)
 
   const hoursSlide = (
@@ -282,13 +284,24 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
         const cards = seasonCards(ev)
         if (!cards.length) return null
         // the first keeps the old anchor (#seasonal links); the others their own; a second event's heading is its name
+        const poster = posterOf(ev), shown = !poster || posterOpen.includes(ev.id)
+        const evName = ev.name[lang] || ev.name.en
         return (
-          <section key={ev.id} className="slide slide-fav season-ev" id={k ? 'seasonal-' + ev.id : 'seasonal'} aria-labelledby={'fav-title-' + ev.id}>
+          <section key={ev.id} className={'slide slide-fav season-ev' + (poster ? ' has-poster' : '')} id={k ? 'seasonal-' + ev.id : 'seasonal'} aria-labelledby={'fav-title-' + ev.id}>
+            {poster ? (
+              <button type="button" className="ev-poster" style={{ background: poster.bg }} aria-expanded={shown} aria-labelledby={'fav-title-' + ev.id}
+                onClick={() => setPosterOpen((l) => (l.includes(ev.id) ? l.filter((x) => x !== ev.id) : [...l, ev.id]))}>
+                <img src={poster.img} alt="" draggable={false} />
+                <span className="sr-only" id={'fav-title-' + ev.id}>{evName}</span>
+                <span className="pill soft small ev-poster-cta">{t(shown ? 'posterHide' : 'posterSee')}</span>
+              </button>
+            ) : (
             <div className="slide-text fav-head">
               <p className="eyebrow">{ev.eyebrow?.[lang] || ev.eyebrow?.en || t('coffeeEyebrow')}</p>
               <h2 className="slide-title" id={'fav-title-' + ev.id}>{ev.title?.[lang] || ev.title?.en || (k ? ev.name[lang] || ev.name.en : t('seasonEyebrow'))}</h2>
             </div>
-            <Track>
+            )}
+            {shown && <Track>
               <div className="fav-set">
                 {cards.map(({ it, title, img, plain, bg }) => {
                   // plain = no campaign picture: the menu photo on white, as Coffee of the day does
@@ -306,7 +319,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
                   )
                 })}
               </div>
-            </Track>
+            </Track>}
           </section>
         )
       })}
