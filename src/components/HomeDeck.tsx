@@ -311,24 +311,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
         )
       })}
 
-      {/* Coffee of the day (owner, 2026-10-23): a slide like New this season with Mars' photos (CoffeeOfTheDay.tsx) */}
-      <CoffeeOfTheDay items={cotdItems} onPick={onPick} Shelf={Track} />
-
-      {/* 4. Your Mood Drink */}
-      {/* 4. Build Your Drink + Based On Your Mood: two 16:9 photo cards framed by white strokes (owner, 2026-09-25) */}
-      {/* 4. Build Your Drink: ONE card (owner, 2026-09-27); a tap asks: build it from your mood, or be the barista */}
-      <section className="slide slide-duo slide-build-one" id="mood-home" data-period={periodOf(clockNow().getHours())}>
-        <article className="duo-card duo-build" onClick={startBuild}>
-          {/* the Your Mood Drink photo (owner, 2026-09-28) */}
-          <img src={PHOTOS.mood} alt="" draggable={false} />
-          <div className="duo-text">
-            <h2>{t(FEATURES.barista ? 'cardBuild' : 'sectionsMood')}</h2>
-            <button type="button" className="pill soft small" onClick={(e) => { e.stopPropagation(); startBuild() }}>{t('moodStart')}</button>
-          </div>
-        </article>
-      </section>
-
-      {/* 5. Mars Shop (on since 2026-12-10): the branch's socks from the menu, laid out like the event sections; a tap
+      {/* Mars Shop, above Coffee of the day since 2026-12-12 (owner: "put mars shop above coffee of the day"; on since 2026-12-10): the branch's socks from the menu, laid out like the event sections; a tap
           opens the item to order. The old sample products (chocolate box, bouquet, teddy) are gone. */}
       {FEATURES.shop && shop.length > 0 && (
         <section className="slide slide-fav season-ev" id="shop" aria-labelledby="shop-title">
@@ -357,6 +340,23 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
           </Track>
         </section>
       )}
+
+      {/* Coffee of the day (owner, 2026-10-23): a slide like New this season with Mars' photos (CoffeeOfTheDay.tsx) */}
+      <CoffeeOfTheDay items={cotdItems} onPick={onPick} Shelf={Track} />
+
+      {/* 4. Your Mood Drink */}
+      {/* 4. Build Your Drink + Based On Your Mood: two 16:9 photo cards framed by white strokes (owner, 2026-09-25) */}
+      {/* 4. Build Your Drink: ONE card (owner, 2026-09-27); a tap asks: build it from your mood, or be the barista */}
+      <section className="slide slide-duo slide-build-one" id="mood-home" data-period={periodOf(clockNow().getHours())}>
+        <article className="duo-card duo-build" onClick={startBuild}>
+          {/* the Your Mood Drink photo (owner, 2026-09-28) */}
+          <img src={PHOTOS.mood} alt="" draggable={false} />
+          <div className="duo-text">
+            <h2>{t(FEATURES.barista ? 'cardBuild' : 'sectionsMood')}</h2>
+            <button type="button" className="pill soft small" onClick={(e) => { e.stopPropagation(); startBuild() }}>{t('moodStart')}</button>
+          </div>
+        </article>
+      </section>
 
       {/* after 12:00 Positive Hours (pre-order) sits here: under Mars Shop, above the locations (owner, 2026-09-27) */}
       {!active && offerOn && hoursSlide}
