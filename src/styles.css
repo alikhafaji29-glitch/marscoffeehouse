@@ -2474,3 +2474,12 @@ body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 
 /* Mars Shop on Home (2026-12-10): the price under the product's name, in the card's white text */
 .season-ev .season-text .shop-price { margin: 0.25rem 0 0; font-size: 0.95rem; font-weight: 600; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3); }
+
+/* Home's event posters (test copy, 2026-12-12; eventPosters.ts): the owner's 4:5 poster in place of the heading; a tap
+   shows the event's items under it */
+.season-ev.has-poster { min-height: 0; }
+.ev-poster { position: relative; display: block; width: 100%; margin: 0; padding: 0; border: 0; cursor: pointer; font: inherit; }
+.ev-poster img { display: block; width: 100%; height: auto; margin: 0 auto; aspect-ratio: 4 / 5; }
+.ev-poster-cta { display: block; width: max-content; margin: 0 auto; transform: translateY(-50%); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); pointer-events: none; }
+.ev-poster { padding-bottom: 0.2rem; }
+@media (min-width: 761px) { .ev-poster img { width: auto; height: min(88vh, 775px); } }

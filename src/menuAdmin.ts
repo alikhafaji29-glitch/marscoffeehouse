@@ -42,6 +42,7 @@ export interface ItemState {
   names: L3 // the item's name as this branch writes it; the catalogue's name stays the key
   sort: number // its place on the branch's menu
   inStock: boolean
+  outUntil?: string | null // while out of stock: when it comes back by itself (ISO time); none = until staff change it (owner, 2026-12-12)
   hideOut?: boolean // while out of stock, hidden from customers instead of shown as sold out (owner, 2026-12-07)
   prices: number[] // one per size
   sizes: string[] // [] for one size
@@ -59,7 +60,7 @@ export interface CatState { names: L3; kind: CatKind; sort: number }
 type Branches<T> = Record<BranchId, T> // read a branch's part with at(): a new branch may have none yet
 type SeedRow = { c: string; s: number; nm: Partial<L3>; p: number[]; z: string[]; t: string | null; o: number; d: string; f: string[]; n: [string, string, Nutrition][] }
 interface DbRow {
-  branch: BranchId; name: string; category: string; names: Partial<L3> | null; sort: number | null; available: boolean; in_stock: boolean; hide_out?: boolean | null; prices: number[]; sizes: string[]; tag: Badge | null
+  branch: BranchId; name: string; category: string; names: Partial<L3> | null; sort: number | null; available: boolean; in_stock: boolean; out_until?: string | null; hide_out?: boolean | null; prices: number[]; sizes: string[]; tag: Badge | null
   description: Partial<L3> | null; flavors: string[] | null; nutrition: NutritionEntry[] | null; photo?: string | null; photo_x?: number | null; photo_y?: number | null; photo_zoom?: number | null; opts?: ItemOpts | null; flavor_extras?: Record<string, number> | null
 }
 interface DbBranch { id: string; names: Partial<L3> | null; active: boolean; sort: number | null }
@@ -78,7 +79,7 @@ const fromSeed = (r: SeedRow): ItemState => ({
   nutrition: r.n.map(([size, flavor, facts]) => ({ size, flavor, ...facts })),
 })
 const fromDb = (r: DbRow): ItemState => ({
-  cat: r.category, names: l3(r.names), sort: r.sort ?? 0, available: r.available, inStock: r.in_stock, ...(r.hide_out && { hideOut: true }), prices: r.prices, sizes: r.sizes ?? [], tag: r.tag ?? '', desc: l3(r.description),
+  cat: r.category, names: l3(r.names), sort: r.sort ?? 0, available: r.available, inStock: r.in_stock, ...(r.out_until && !r.in_stock && { outUntil: r.out_until }), ...(r.hide_out && { hideOut: true }), prices: r.prices, sizes: r.sizes ?? [], tag: r.tag ?? '', desc: l3(r.description),
   flavors: r.flavors ?? [], nutrition: r.nutrition ?? [], ...(r.photo && { photo: r.photo }), ...(r.photo_x && { photoX: r.photo_x }), ...(r.photo_y && { photoY: r.photo_y }), ...(r.photo_zoom && r.photo_zoom !== 100 && { photoZoom: r.photo_zoom }),
   ...(r.flavor_extras && Object.keys(r.flavor_extras).length > 0 && { flavorExtra: r.flavor_extras }),
   ...(r.opts && { opts: r.opts }),
@@ -236,7 +237,7 @@ async function pull(): Promise<boolean> {
   try {
     const get = (path: string) => fetch(`${backendUrl}/rest/v1/${path}`, { headers: { apikey: backendKey! } })
     const [res, cres, bres, gres] = await cachedMenu() ?? await Promise.all([
-      get('menu_items?select=branch,name,category,names,sort,available,in_stock,hide_out,prices,sizes,tag,description,flavors,nutrition,photo,photo_x,photo_y,photo_zoom,opts,flavor_extras'),
+      get('menu_items?select=branch,name,category,names,sort,available,in_stock,out_until,hide_out,prices,sizes,tag,description,flavors,nutrition,photo,photo_x,photo_y,photo_zoom,opts,flavor_extras'),
       get('menu_categories?select=branch,id,kind,names,sort').catch(() => null),
       get('branches?select=id,names,active,sort&order=sort.asc,id.asc').catch(() => null),
       get('branch_config?select=branch,settings,offers').catch(() => null), // each branch's settings and offers
@@ -291,7 +292,7 @@ async function check() {
 
 /* ---- staff changes ---- */
 const toDb = (p: Partial<ItemState>) => ({
-  ...(p.available !== undefined && { available: p.available }), ...(p.inStock !== undefined && { in_stock: p.inStock }), ...(p.hideOut !== undefined && { hide_out: p.hideOut }),
+  ...(p.available !== undefined && { available: p.available }), ...(p.inStock !== undefined && { in_stock: p.inStock }), ...(p.outUntil !== undefined && { out_until: p.outUntil }), ...(p.hideOut !== undefined && { hide_out: p.hideOut }),
   ...(p.prices && { prices: p.prices }), ...(p.tag !== undefined && { tag: p.tag || null }), ...(p.desc && { description: p.desc }),
   ...(p.flavors && { flavors: p.flavors }), ...(p.flavorExtra && { flavor_extras: p.flavorExtra }), ...(p.nutrition && { nutrition: p.nutrition }), ...(p.names && { names: p.names }),
   ...(p.sizes && { sizes: p.sizes }), ...(p.sort !== undefined && { sort: p.sort }), ...(p.cat !== undefined && { category: p.cat }), ...(p.photo !== undefined && { photo: p.photo || null }),
@@ -326,7 +327,18 @@ export const menuSaveFailed = () => failed
 
 type Price = MenuItem['price']
 export const setPrice = (name: string, price: Price) => saveItem(name, { prices: Array.isArray(price) ? [...price] : [price] })
-export const setOut = (name: string, out: boolean) => saveItem(name, { inStock: !out })
+/** out of stock, or back; `until` (ISO time) = it comes back by itself then, none = until staff change it */
+export const setOut = (name: string, out: boolean, until: string | null = null) => saveItem(name, { inStock: !out, outUntil: out ? until : null })
+/** how long an item can be out (owner, 2026-12-12): until staff change it, the rest of today, or 1 / 4 / 8 hours */
+export type OutFor = 'manual' | 'today' | 1 | 4 | 8
+export function outUntilOf(f: OutFor, now = Date.now()): string | null {
+  if (f === 'manual') return null
+  if (f !== 'today') return new Date(now + f * 3_600_000).toISOString()
+  // today ends at 05:00 Iraq time (02:00 UTC), so a late night still counts as today
+  const d = new Date(now); d.setUTCHours(2, 0, 0, 0)
+  if (d.getTime() <= now) d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString()
+}
 export const setHideOut = (name: string, hide: boolean) => saveItem(name, { hideOut: hide })
 /** the branch does not sell it (an item staff hid while sold out is still sold here) */
 export const notSold = (i: MenuItem) => !!i.hidden && !i.offMenu
