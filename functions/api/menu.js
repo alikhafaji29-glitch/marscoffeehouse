@@ -9,7 +9,7 @@
 // reads can be made, nothing from the request reaches the database. The cache key ignores the query, so a page cannot
 // force extra reads.
 const BACKEND = 'https://tmvvcejuvypzhybmygmc.supabase.co/rest/v1/'
-const ITEMS = 'menu_items?select=branch,name,category,names,sort,available,in_stock,hide_out,prices,sizes,tag,description,flavors,nutrition,photo,photo_x,photo_y,photo_zoom,opts,flavor_extras'
+const ITEMS = 'menu_items?select=branch,name,category,names,sort,available,in_stock,out_until,hide_out,prices,sizes,tag,description,flavors,nutrition,photo,photo_x,photo_y,photo_zoom,opts,flavor_extras'
 const CATEGORIES = 'menu_categories?select=branch,id,kind,names,sort'
 const BRANCHES = 'branches?select=id,names,active,sort&order=sort.asc,id.asc'
 const CONFIG = 'branch_config?select=branch,settings,offers'

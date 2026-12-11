@@ -5,8 +5,8 @@ import { iqd } from '../account'
 import { backendOn } from '../backend'
 import { ALL_ITEMS as ALL, MENU } from '../menu'
 import type { Badge, MenuItem } from '../menu'
-import { addCategory, addItem, basePrice, branchCats, canReset, catKind, editCategory, moveCategory, isAddedCat, isChanged, itemState, menuSaveFailed, moveItem, moveToCategory, nameOf, outCount, notSold, setHideOut, removeCategory, removeItem, removePhoto, uploadPhoto, resetMenu, resetPrice, saveItem, setOut, setPrice, useMenuVersion, photoOf, photoStyle, fitStyle } from '../menuAdmin'
-import type { PhotoFit } from '../menuAdmin'
+import { addCategory, addItem, basePrice, branchCats, canReset, catKind, editCategory, moveCategory, isAddedCat, isChanged, itemState, menuSaveFailed, moveItem, moveToCategory, nameOf, outCount, notSold, setHideOut, removeCategory, removeItem, removePhoto, uploadPhoto, resetMenu, resetPrice, saveItem, setOut, outUntilOf, setPrice, useMenuVersion, photoOf, photoStyle, fitStyle } from '../menuAdmin'
+import type { OutFor, PhotoFit } from '../menuAdmin'
 import { addonItems, flavourList, optsOf } from '../customize'
 import type { ItemOpts } from '../menu'
 import type { CatKind, NutritionEntry } from '../menuAdmin'
@@ -14,11 +14,11 @@ import { DESC, TINT, categoryOf, isIced } from '../menuMeta'
 import { catLabel } from '../components/MenuSection'
 import { MiniCup } from '../components/MiniCup'
 import { nutrientLabel as NKEY, nutrientUnit as UNIT } from './nutrients'
-import { NUTRIENTS, branchName, useStaff } from './store'
+import { NUTRIENTS, branchName, staffData, useStaff } from './store'
 import type { L3, Nutrient } from './store'
 import { useS } from './strings'
 import type { SKey } from './strings'
-import { Field, I, Switch } from './ui'
+import { Field, I, Modal, Switch } from './ui'
 
 /*
  * Drinks and Food: one page per category (prices and stock change right in the list) and an Edit Item page with
@@ -59,9 +59,32 @@ function PriceField({ item, i, label }: { item: MenuItem; i: number | null; labe
   )
 }
 
+const OUT_FOR: [OutFor, SKey][] = [['manual', 'outManual'], ['today', 'outToday'], [1, 'out1h'], [4, 'out4h'], [8, 'out8h']]
+/** staff switched an item out of stock: for how long? (owner, 2026-12-12) */
+function OutChoice({ title, onPick, onClose }: { title: string; onPick: (f: OutFor) => void; onClose: () => void }) {
+  const s = useS()
+  return (
+    <Modal title={s('outHow')} onClose={onClose} footer={<button type="button" className="d-btn text" onClick={onClose}>{s('cancel')}</button>}>
+      <p className="out-for-item"><b>{title}</b></p>
+      <div className="out-for">
+        {OUT_FOR.map(([f, k]) => <button key={k} type="button" className="d-btn out-for-btn" onClick={() => onPick(f)}>{s(k)}</button>)}
+      </div>
+      <p className="d-hint">{s('outHowHint')}</p>
+    </Modal>
+  )
+}
+/** "Back at 14:30", or "Back tomorrow" when that is not today */
+function backAt(until: string, s: (k: SKey) => string) {
+  const d = new Date(until)
+  if (d.toDateString() !== new Date().toDateString()) return s('outBackTomorrow')
+  return s('outBackAt').replace('{t}', d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+}
+
 function Row({ item, onEdit, move }: { item: MenuItem; onEdit: () => void; move?: { up: boolean; down: boolean } }) {
   const { t } = useLang()
   const s = useS()
+  const [asking, setAsking] = useState(false) // switched off: for how long?
+  const until = item.soldOut ? itemState(item.name, staffData().branch)?.outUntil : null
   const shown = nameOf(item.name, 'en') // as the branch writes it
   const label = t('staffPriceOf').replace('{item}', shown)
   // the branch does not sell it: named, greyed, nothing to change here (Edit Item can put it back when the branch has it)
@@ -93,8 +116,9 @@ function Row({ item, onEdit, move }: { item: MenuItem; onEdit: () => void; move?
         <small dir="ltr">IQD</small>
       </div>
       <div className="sm-stock">
-        <span>{item.soldOut ? t('staffOutOfStock') : t('staffInStock')}</span>
-        <Switch on={!item.soldOut} onChange={(v) => setOut(item.name, !v)} label={`${shown}: ${t('staffInStock')}`} />
+        <span>{item.soldOut ? t('staffOutOfStock') : t('staffInStock')}{until && <small className="out-back">{backAt(until, s)}</small>}</span>
+        <Switch on={!item.soldOut} onChange={(v) => (v ? setOut(item.name, false) : setAsking(true))} label={`${shown}: ${t('staffInStock')}`} />
+        {asking && <OutChoice title={shown} onClose={() => setAsking(false)} onPick={(f) => { setOut(item.name, true, outUntilOf(f)); setAsking(false) }} />}
       </div>
       <div className="sm-acts">
         {move && <>
