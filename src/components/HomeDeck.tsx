@@ -289,7 +289,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
         return (
           <section key={ev.id} className={'slide slide-fav season-ev' + (poster && !shown ? ' has-poster' : '')} id={k ? 'seasonal-' + ev.id : 'seasonal'} aria-labelledby={'fav-title-' + ev.id}>
             {poster && !shown ? (
-              // the poster alone; a tap swaps it for the items (owner, 2026-12-12: "hide the promotional photo, only show items")
+              // the poster alone; a tap swaps it for the items, with no way back to the poster (owner, 2026-12-12)
               <button type="button" className="ev-poster" style={{ background: poster.bg }} aria-expanded={false} aria-labelledby={'fav-title-' + ev.id}
                 onClick={() => setPosterOpen((l) => [...l, ev.id])}>
                 <img src={poster.img} alt="" draggable={false} />
@@ -300,7 +300,6 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
             <div className="slide-text fav-head">
               <p className="eyebrow">{ev.eyebrow?.[lang] || ev.eyebrow?.en || t('coffeeEyebrow')}</p>
               <h2 className="slide-title" id={'fav-title-' + ev.id}>{ev.title?.[lang] || ev.title?.en || (k || poster ? evName : t('seasonEyebrow'))}</h2>
-              {poster && <button type="button" className="link-btn ev-poster-back" onClick={() => setPosterOpen((l) => l.filter((x) => x !== ev.id))}>{t('posterHide')}</button>}
             </div>
             )}
             {shown && <Track>
