@@ -9,7 +9,7 @@ import type { MenuItem } from '../menu'
 import { nameOf, photoOf, photoStyle } from '../menuAdmin'
 import { defaultPicks, groupsFor, summary } from '../customize'
 import { openCheckout } from '../bus'
-import { XMAS_CAT, XMAS_FREE_FROM, xmasTotal } from '../christmas'
+import { XMAS_CATS, XMAS_FREE_FROM, xmasTotal } from '../christmas'
 
 /*
  * The Christmas Collection window (owner, 2026-12-08: "opens a window just like positive hours, show the Christmas
@@ -28,7 +28,7 @@ const isSocks = isShopItem
 export function XmasFlow({ onClose }: { onClose: () => void }) {
   const { t, lang } = useLang()
   const { lines, add } = useCart()
-  const items = (MENU.find((c) => c.id === XMAS_CAT)?.items ?? []).filter((i) => !i.hidden)
+  const items = (MENU.find((c) => XMAS_CATS.includes(c.id))?.items ?? []).filter((i) => !i.hidden)
   const [qty, setQty] = useState<Record<string, number>>({})
   const [step, setStep] = useState<'pick' | 'socks'>('pick')
   const socks = items.filter((i) => isSocks(i.name) && !i.soldOut)

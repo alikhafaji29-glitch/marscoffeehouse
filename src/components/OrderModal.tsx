@@ -17,7 +17,7 @@ import { arrivalSlots, timeText } from '../orders'
 import { clockNow } from '../clock'
 import { useS } from '../staff/strings'
 import { FEATURES } from '../features'
-import { festive, XMAS_BRANCH, XMAS_FREE_FROM, xmasTotal } from '../christmas'
+import { festive, isXmasBranch, XMAS_FREE_FROM, xmasTotal } from '../christmas'
 import { useStaff } from '../staff/store'
 
 /*
@@ -32,7 +32,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const { lines, total, clear, basket } = useCart()
   // Kirkuk's Christmas Collection: 6,000 IQD or more of it on a delivery order is delivered free (christmas.ts)
   const { customerBranch } = useStaff()
-  const xmas = customerBranch === XMAS_BRANCH && festive() ? xmasTotal(lines) : 0
+  const xmas = isXmasBranch(customerBranch) && festive() ? xmasTotal(lines) : 0
   const a = useAccount()
   const [note, setNote] = useState('')
   const [staffNote, setStaffNote] = useState('') // the customer's note for the café
