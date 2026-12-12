@@ -593,7 +593,7 @@ export async function uploadPhoto(name: string, file: File): Promise<'ok' | 'bad
   return 'ok'
 }
 /** where a stored picture is read from: the `menu` bucket's public address (the demo build keeps the picture itself) */
-export const mediaUrl = (p: string) => (p.startsWith('data:') || p.startsWith('/') ? p : `${backendUrl}/storage/v1/object/public/menu/${p}`)
+export const mediaUrl = (p: string) => (p.startsWith('data:') || p.startsWith('blob:') || p.startsWith('/') ? p : `${backendUrl}/storage/v1/object/public/menu/${p}`)
 /** a card picture for an item of an event (Home's New Season cards): made small and stored for the dashboard's
  *  branch; gives back what to keep on the event (a path, or the picture itself in the demo build) */
 export async function uploadEventPhoto(name: string, file: File, old?: string): Promise<{ ok: true; photo: string } | { ok: false; why: 'bad' | 'failed' }> {
@@ -614,6 +614,81 @@ export async function uploadEventPhoto(name: string, file: File, old?: string): 
   if (!up || up.error) { console.warn('[backend] event photo not stored:', up?.error?.message ?? 'no connection'); return { ok: false, why: 'failed' } }
   if (old && !old.startsWith('data:') && !old.startsWith('/')) void sb!.storage.from('menu').remove([old])
   return { ok: true, photo: path }
+}
+/* ---- the top slides' own videos and photos (Dashboard → Website, 2026-12-12) ---- */
+export const SLIDE_VIDEO_MAX = 12 * 1024 * 1024 // the `site` bucket's limit; a bigger video is refused before it is sent
+/** where a slide's video is read from: Cloudflare's cached copy on the site (functions/api/media), Supabase itself on this PC */
+export const siteUrl = (p: string) => (/^(data:|blob:|\/)/.test(p) ? p
+  : typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? `${backendUrl}/storage/v1/object/public/site/${p}` : `/api/media/${p}`)
+/** a still frame of a video, for the moment before it plays */
+async function frameOf(file: File): Promise<Blob | null> {
+  const url = URL.createObjectURL(file)
+  try {
+    const v = document.createElement('video')
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url
+    await new Promise<void>((ok, no) => { v.onloadeddata = () => ok(); v.onerror = () => no(new Error('video')); setTimeout(() => no(new Error('slow')), 10000) })
+    await new Promise<void>((ok) => { v.onseeked = () => ok(); setTimeout(ok, 3000); v.currentTime = Math.min(0.5, (v.duration || 1) / 2) })
+    if (!v.videoWidth) return null
+    const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(v.videoWidth * k); canvas.height = Math.round(v.videoHeight * k)
+    canvas.getContext('2d')!.drawImage(v, 0, 0, canvas.width, canvas.height)
+    return await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.8))
+  } catch { return null } finally { URL.revokeObjectURL(url) }
+}
+type SlideUp = { ok: true; media: { kind: 'video' | 'image'; src: string; poster?: string } } | { ok: false; why: 'bad' | 'big' | 'failed' }
+/** staff's video (MP4 / WebM, at most 12 MB) or photo for a top slide of the dashboard's branch: stored, and what to keep
+ *  in the branch's settings comes back. A photo is made small; a video is stored as it is, with a still frame. */
+export async function uploadSlide(slide: string, slot: 'phone' | 'wide', file: File): Promise<SlideUp> {
+  const branch = staffData().branch
+  const stamp = Date.now().toString(36)
+  const isVideo = file.type === 'video/mp4' || file.type === 'video/webm'
+  if (!isVideo && !file.type.startsWith('image/')) return { ok: false, why: 'bad' }
+  if (isVideo && file.size > SLIDE_VIDEO_MAX) return { ok: false, why: 'big' }
+  if (!backendOn) {
+    if (isVideo) return { ok: true, media: { kind: 'video', src: URL.createObjectURL(file) } } // the demo build: until the page is closed
+    const small = await shrink(file, 900, 0.72, 'image/jpeg')
+    return small ? { ok: true, media: { kind: 'image', src: small.url } } : { ok: false, why: 'bad' }
+  }
+  const sb = await getClient()
+  if (!sb) return { ok: false, why: 'failed' }
+  /** a picture into the `menu` bucket (1 MB at most): smaller and softer until it fits */
+  const putImage = async (source: File | Blob, name: string): Promise<string | null> => {
+    const f = source instanceof File ? source : new File([source], 'frame.jpg', { type: source.type })
+    for (const [max, q] of [[1920, 0.82], [1600, 0.72], [1280, 0.6]] as const) {
+      const small = await shrink(f, max, q, 'image/webp')
+      if (!small) return null
+      const ext = small.blob.type === 'image/webp' ? 'webp' : 'jpg'
+      const blob = ext === 'webp' ? small.blob : (await shrink(f, max, q, 'image/jpeg'))?.blob
+      if (!blob) return null
+      if (blob.size > 1000000) continue
+      const path = `${branch}/${name}-${stamp}.${ext}`
+      const up = await sb.storage.from('menu').upload(path, blob, { contentType: blob.type, cacheControl: '31536000' })
+      if (up.error) { console.warn('[backend] slide picture not stored:', up.error.message); return null }
+      return path
+    }
+    return null
+  }
+  if (!isVideo) {
+    const src = await putImage(file, `slide-${slide}-${slot}`)
+    return src ? { ok: true, media: { kind: 'image', src } } : { ok: false, why: (await shrink(file, 64, 0.5, 'image/jpeg')) ? 'failed' : 'bad' }
+  }
+  const path = `${branch}/slide-${slide}-${slot}-${stamp}.${file.type === 'video/webm' ? 'webm' : 'mp4'}`
+  const up = await sb.storage.from('site').upload(path, file, { contentType: file.type, cacheControl: '31536000' })
+  if (up.error) { console.warn('[backend] slide video not stored:', up.error.message); return { ok: false, why: 'failed' } }
+  const frame = await frameOf(file)
+  const poster = frame ? await putImage(frame, `slide-${slide}-${slot}-frame`) : null
+  return { ok: true, media: { kind: 'video', src: path, ...(poster && { poster }) } }
+}
+/** a slide's stored files are not needed any more (replaced, or back to the site's own) */
+export function removeSlideFiles(m?: { kind: 'video' | 'image'; src: string; poster?: string }) {
+  if (!m || !backendOn) return
+  const stored = (p?: string): p is string => !!p && !/^(data:|blob:|\/)/.test(p)
+  void getClient().then((sb) => {
+    if (!sb) return
+    if (stored(m.src)) void sb.storage.from(m.kind === 'video' ? 'site' : 'menu').remove([m.src])
+    if (stored(m.poster)) void sb.storage.from('menu').remove([m.poster])
+  })
 }
 /** back to the picture that came with the site (or the drawn cup) */
 export function removePhoto(name: string) {

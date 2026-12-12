@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
-import { COTD_DEFAULT, HOME_SECS, branchName, feesFor, homeFor, offersFor, settingsFor, update, useStaff, xmasFor } from './store'
-import type { FeeSet, HomeSec, Offer, Settings } from './store'
+import { useEffect, useRef, useState } from 'react'
+import { COTD_DEFAULT, HOME_SECS, SITE_TEXTS, SLIDE_IDS, branchName, feesFor, homeFor, offersFor, settingsFor, update, useStaff, xmasFor } from './store'
+import type { FeeSet, HomeSec, L3, Offer, Settings, SiteText, SlideId, SlideMedia } from './store'
+import { mediaUrl, removeSlideFiles, siteUrl, uploadSlide } from '../menuAdmin'
+import { siteTextDefault } from '../siteText'
 import type { SKey } from './strings'
 import { useS } from './strings'
 import { ALL_ITEMS } from '../menu'
@@ -9,7 +11,7 @@ import { FESTIVE_UNTIL } from '../christmas'
 import { iqd } from '../account'
 import { backendOn } from '../backend'
 import { Card, Field, I, Switch } from './ui'
-import { ItemPicker } from './Events'
+import { ItemPicker, L3Fields } from './Events'
 
 /* Website (owner, 2026-12-12: "we need more control on staff page"): what the site's code used to fix, as the branch's own
  * settings. Fees and free delivery; when the Positive Hours and Christmas slides show; Home's sections (on / off and
@@ -75,6 +77,8 @@ export function Website() {
         <p className="d-hint">{s('slidesOrder')}</p>
       </Card>
 
+      <SlideMediaCard key={'m' + b} />
+
       <Card title={s('homeTitle')} sub={s('homeSub')}>
         <ol className="d-site-secs">
           {home.order.map((x, i) => (
@@ -97,6 +101,7 @@ export function Website() {
         <p className="d-hint">{s('shopSetHint')}</p>
         {set.shopItems && <div><button type="button" className="d-btn line" onClick={() => patch({ shopItems: undefined })}>{s('shopSetReset')}</button></div>}
       </Card>
+      <Texts key={'t' + b} />
       <p className="demo-note">{s(backendOn ? 'siteSaved' : 'savedAuto')}</p>
     </div>
   )
@@ -148,6 +153,105 @@ function Fees() {
           <p className="d-hint">{s(d.freeScope === 'all' ? 'feeScopeAllHint' : 'feeScopeXmasHint', { n: iqd(d.freeFrom) })}</p>
         </>
       )}
+      <div className="d-driver-actions">
+        <button type="button" className="d-btn solid" disabled={!dirty} onClick={save}>{s('save')}</button>
+        {dirty ? <small className="d-hint">{s('driversUnsaved')}</small> : done && <small className="d-hint" role="status">{s('driversSaved')}</small>}
+      </div>
+    </Card>
+  )
+}
+
+/* The top slides' own videos and photos: a tall cut for phones and a wide one for computers, each a video (MP4 / WebM up
+ * to 12 MB, stored as it is) or a photo. Stored as soon as it is uploaded; "the site's own" goes back to what came with
+ * the site. One cut alone is used on both. */
+const SLIDE_NAME: Record<SlideId, SKey> = { positive: 'slidePositive', xmas: 'slideXmas', night: 'slideNight' }
+function SlideMediaCard() {
+  const s = useS()
+  const data = useStaff()
+  const slides = settingsFor(data.branch).slides ?? {}
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [target, setTarget] = useState<[SlideId, 'phone' | 'wide'] | null>(null)
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const store = (id: SlideId, slot: 'phone' | 'wide', m?: SlideMedia) => update((st) => {
+    const set = settingsFor(st.branch)
+    const one = { ...set.slides?.[id] }
+    if (m) one[slot] = m; else delete one[slot]
+    return { settings: { ...st.settings, [st.branch]: { ...set, slides: { ...set.slides, [id]: one } } } }
+  })
+  const pick = async (file: File | undefined) => {
+    if (!file || !target) return
+    const [id, slot] = target
+    setBusy(id + slot); setErr('')
+    const res = await uploadSlide(id, slot, file)
+    setBusy('')
+    if (!res.ok) { setErr(s(res.why === 'big' ? 'mediaBig' : res.why === 'bad' ? 'mediaBad' : 'mediaFailed')); return }
+    const old = slides[id]?.[slot]
+    store(id, slot, res.media)
+    removeSlideFiles(old)
+  }
+  const reset = (id: SlideId, slot: 'phone' | 'wide') => { const old = slides[id]?.[slot]; store(id, slot); removeSlideFiles(old) }
+  return (
+    <Card title={s('mediaTitle')} sub={s('mediaSub')}>
+      <input ref={fileRef} type="file" accept="video/mp4,video/webm,image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+      {SLIDE_IDS.map((id) => (
+        <div key={id} className="d-site-media">
+          <p className="d-form-title">{s(SLIDE_NAME[id])}</p>
+          <ul>
+            {(['phone', 'wide'] as const).map((slot) => {
+              const m = slides[id]?.[slot]
+              const pic = m ? (m.kind === 'image' ? mediaUrl(m.src) : m.poster ? mediaUrl(m.poster) : '') : ''
+              return (
+                <li key={slot}>
+                  <span className={'d-site-thumb ' + slot}>
+                    {pic ? <img src={pic} alt="" /> : m ? <video src={siteUrl(m.src)} muted playsInline preload="metadata" /> : <I.eye />}
+                  </span>
+                  <span><b>{s(slot === 'phone' ? 'mediaPhone' : 'mediaWide')}</b><small>{m ? s(m.kind === 'video' ? 'mediaOwnVideo' : 'mediaOwnPhoto') : s('mediaDefault')}</small></span>
+                  <button type="button" className="d-btn outline small" disabled={!!busy} onClick={() => { setTarget([id, slot]); fileRef.current?.click() }}>{busy === id + slot ? s('photoBusy') : m ? s('mediaChange') : s('mediaUpload')}</button>
+                  {m && <button type="button" className="d-btn text small" disabled={!!busy} onClick={() => reset(id, slot)}>{s('mediaReset')}</button>}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+      {err && <p className="d-error" role="alert">{err}</p>}
+      <p className="d-hint">{s('mediaHint')}</p>
+    </Card>
+  )
+}
+
+/* The site's sentences staff may reword, in the three languages. A draft: stored on Save. The boxes start with the site's
+ * own words; a text left as the site wrote it is not stored, so it keeps following the site. */
+const TEXT_NAME: Record<SiteText, [SKey, SKey]> = { greatDay: ['textBand', 'textBandHint'], xmasFreeDelivery: ['textXmas', 'textXmasHint'], xmasShift: ['textToppings', 'textToppingsHint'], giftSocks: ['textGift', 'textGiftHint'] }
+const textDefault = (k: SiteText): L3 => ({ en: siteTextDefault(k, 'en'), ar: siteTextDefault(k, 'ar'), ku: siteTextDefault(k, 'ku') })
+function Texts() {
+  const s = useS()
+  const data = useStaff()
+  const own = settingsFor(data.branch).texts ?? {}
+  const start = (): Record<SiteText, L3> => Object.fromEntries(SITE_TEXTS.map((k) => [k, { ...textDefault(k), ...own[k] }])) as Record<SiteText, L3>
+  const key = JSON.stringify(own)
+  const [d, setD] = useState(start)
+  const [done, setDone] = useState(false)
+  useEffect(() => { setD(start()) }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = JSON.stringify(d) !== JSON.stringify(start())
+  const isDefault = (k: SiteText) => JSON.stringify(d[k]) === JSON.stringify(textDefault(k))
+  const save = () => {
+    // an empty box means the site's own words in that language
+    const texts = Object.fromEntries(SITE_TEXTS.filter((k) => !isDefault(k)).map((k) => [k, { en: d[k].en.trim() || textDefault(k).en, ar: d[k].ar.trim() || textDefault(k).ar, ku: d[k].ku.trim() || textDefault(k).ku }]))
+    update((st) => ({ settings: { ...st.settings, [st.branch]: { ...settingsFor(st.branch), texts } } }))
+    setDone(true)
+  }
+  return (
+    <Card title={s('textsTitle')} sub={s('textsSub')}>
+      {SITE_TEXTS.map((k) => (
+        <div key={k} className="d-site-text">
+          <p className="d-form-title">{s(TEXT_NAME[k][0])}</p>
+          <p className="d-hint">{s(TEXT_NAME[k][1])}</p>
+          <L3Fields area rows={2} label={s('textWords')} value={d[k]} onChange={(v) => { setDone(false); setD({ ...d, [k]: v }) }} />
+          {!isDefault(k) && <div><button type="button" className="d-btn text small" onClick={() => { setDone(false); setD({ ...d, [k]: textDefault(k) }) }}>{s('textReset')}</button></div>}
+        </div>
+      ))}
       <div className="d-driver-actions">
         <button type="button" className="d-btn solid" disabled={!dirty} onClick={save}>{s('save')}</button>
         {dirty ? <small className="d-hint">{s('driversUnsaved')}</small> : done && <small className="d-hint" role="status">{s('driversSaved')}</small>}

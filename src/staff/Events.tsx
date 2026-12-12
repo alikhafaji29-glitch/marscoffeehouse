@@ -8,6 +8,7 @@ import { useS } from './strings'
 import { mediaUrl, nameOf, photoOf, uploadEventPhoto } from '../menuAdmin'
 import { Thumb } from './Catalog'
 import { SEASON } from '../seasonCards'
+import { POSTERS_ON, builtInPoster } from '../eventPosters'
 import { Field, I, Modal, Switch } from './ui'
 
 /* Events, after the live panel: limited-time seasonal menus. The active event is the website's New Season section
@@ -163,8 +164,51 @@ function EventEditor({ ev, isNew, onClose }: { ev: EventX; isNew: boolean; onClo
       <p className="d-hint">{s('eventHomeHint')}</p>
       <L3Fields label={s('eventHomeTitle')} value={d.title ?? l3()} onChange={(title) => setD({ ...d, title })} />
       <L3Fields label={s('eventHomeEyebrow')} value={d.eyebrow ?? l3()} onChange={(eyebrow) => setD({ ...d, eyebrow })} />
+      <EventPoster d={d} setD={setD} />
       {d.items.length > 0 && <EventPhotos d={d} setD={setD} />}
     </Modal>
+  )
+}
+
+/** the event's poster on Home (owner, 2026-12-12): the section opens with it and a tap shows the items. Staff upload their
+ *  own, or keep the one that came with the site for the event's name; the switch opens the section with the items instead */
+function EventPoster({ d, setD }: { d: EventX; setD: (e: EventX) => void }) {
+  const s = useS()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const base = builtInPoster(d)?.img
+  const shown = d.poster ? mediaUrl(d.poster) : base
+  const pick = async (file: File | undefined) => {
+    if (!file) return
+    setBusy(true); setErr('')
+    const res = await uploadEventPhoto('poster-' + d.id, file) // the old poster's file stays: the event may still be closed without saving
+    setBusy(false)
+    if (!res.ok) { setErr(s(res.why === 'bad' ? 'photoBad' : 'photoFailed')); return }
+    setD({ ...d, poster: res.photo, noPoster: false })
+  }
+  return (
+    <div className="d-event-photos d-event-poster">
+      <p className="d-form-title">{s('posterTitle')}</p>
+      <p className="d-hint">{s('posterHint')}</p>
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+      <ul>
+        <li>
+          {shown ? <img className="d-event-photo" src={shown} alt="" /> : <span className="d-event-photo" />}
+          <span><b>{s('posterTitle')}</b><small>{d.poster ? s('posterOwn') : base ? s('posterDefault') : s('posterNone')}</small></span>
+          <button type="button" className="d-btn outline small" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? s('photoBusy') : d.poster ? s('changePhoto') : s('uploadPhoto')}</button>
+          {d.poster && <button type="button" className="d-btn text small" disabled={busy} onClick={() => { const e = { ...d }; delete e.poster; setD(e) }}>{s('posterRemove')}</button>}
+        </li>
+      </ul>
+      {shown && (
+        <div className="d-switch-row">
+          <div><b>{s('posterShow')}</b><small>{s('posterShowHint')}</small></div>
+          <Switch on={!d.noPoster} onChange={(v) => setD({ ...d, noPoster: !v })} label={s('posterShow')} />
+        </div>
+      )}
+      {!POSTERS_ON && <p className="d-hint">{s('posterTestOnly')}</p>}
+      {err && <p className="d-error">{err}</p>}
+    </div>
   )
 }
 

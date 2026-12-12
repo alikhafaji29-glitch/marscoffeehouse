@@ -8,7 +8,10 @@ import { MENU } from '../menu'
 import type { Deal, MenuItem } from '../menu'
 import { activeEvents, cotdFor, feesFor, homeFor, positiveOffer, useStaff, xmasFor, xmasHours } from '../staff/store'
 import type { HomeSec } from '../staff/store'
-import { withFrom } from '../serviceFee'
+import { siteText } from '../siteText'
+import { siteUrl } from '../menuAdmin'
+import { settingsFor } from '../staff/store'
+import type { SlideId } from '../staff/store'
 import type { EventX } from '../staff/store'
 import { mediaUrl, nameOf, photoOf, photoStyle } from '../menuAdmin'
 import { SEASON } from '../seasonCards'
@@ -147,6 +150,18 @@ function HoursVideo({ poster, phone = HOURS_CLIPS_PHONE, wide = HOURS_CLIPS_WIDE
   )
 }
 
+/* A top slide's background: the branch's own video or photo when staff uploaded one (Dashboard → Website, 2026-12-12),
+ * else the site's reel. The tall cut on phones, the wide one on computers; one alone serves both. */
+function SlideBg({ id, poster, phone, wide }: { id: SlideId; poster: string; phone?: string[]; wide?: string[] }) {
+  const own = settingsFor().slides?.[id]
+  const narrow = window.matchMedia('(max-width: 760px)').matches
+  const m = narrow ? own?.phone ?? own?.wide : own?.wide ?? own?.phone
+  if (!m) return <HoursVideo poster={poster} phone={phone} wide={wide} />
+  if (m.kind === 'image') return <img className="bg" src={mediaUrl(m.src)} alt="" draggable={false} />
+  const src = siteUrl(m.src)
+  return <HoursVideo key={src} poster={m.poster ? mediaUrl(m.poster) : poster} phone={[src]} wide={[src]} />
+}
+
 /* New this season / Mars Shop: a native horizontal scroller the customer moves by finger (or wheel);
  * it does not move on its own (owner, 2026-09-12: "only through touch scrolling"). */
 function Track({ children }: { children: React.ReactNode }) {
@@ -216,7 +231,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   const hoursSlide = (
     <section key={'hours-' + (active ? 'live' : 'pre')} className={'slide slide-photo' + (active ? ' live' : '')} id="hours" aria-labelledby="hours-title" style={{ background: '#d9c9b0' }}>
       {/* after 12:00 (pre-order) the owner's flat-lay photo instead of the video (owner, 2026-09-27) */}
-      {active ? <HoursVideo poster={window.matchMedia('(max-width: 760px)').matches ? HOURS_POSTER_PHONE : HOURS_POSTER_WIDE} /> : <img className="bg" src={PREORDER_PHOTO} alt="" draggable={false} />}
+      {active ? <SlideBg id="positive" poster={window.matchMedia('(max-width: 760px)').matches ? HOURS_POSTER_PHONE : HOURS_POSTER_WIDE} /> : <img className="bg" src={PREORDER_PHOTO} alt="" draggable={false} />}
       <div className="slide-text">
         <p className="eyebrow count" dir="auto">{active ? <>{t('offerEndsIn')} <b dir="ltr">{text}</b></> : <>{t('startsAgainAt')} <b dir="ltr">{text}</b></>}</p>
         <h2 className="slide-title" id="hours-title"><PositiveHoursMark /></h2>
@@ -242,15 +257,15 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   )
   const nightSlide = (
     <section key="night" className="slide slide-photo slide-night" id="night" aria-label="Mars CoffeeHouse" style={{ background: '#2a120a' }}>
-      <HoursVideo poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/night-pour.jpg' : '/assets/featured/night-pour-wide.jpg'} phone={NIGHT_CLIPS_PHONE} wide={NIGHT_CLIPS_WIDE} />
+      <SlideBg id="night" poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/night-pour.jpg' : '/assets/featured/night-pour-wide.jpg'} phone={NIGHT_CLIPS_PHONE} wide={NIGHT_CLIPS_WIDE} />
     </section>
   )
   // Kirkuk 16:00-24:00 in the season: the Christmas Collection reel; Order now opens the collection's window (XmasFlow)
   const xmasSlide = (
     <section key="xmas" className="slide slide-photo slide-xmas live" id="christmas" aria-label="The Christmas Collection" style={{ background: '#13285c' }}>
-      <HoursVideo poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/christmas-reel.jpg' : '/assets/featured/christmas-reel-wide.jpg'} phone={XMAS_CLIPS_PHONE} wide={XMAS_CLIPS_WIDE} />
+      <SlideBg id="xmas" poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/christmas-reel.jpg' : '/assets/featured/christmas-reel-wide.jpg'} phone={XMAS_CLIPS_PHONE} wide={XMAS_CLIPS_WIDE} />
       <div className="slide-text">
-        {fees.freeOn && fees.freeFrom > 0 && <p className="slide-sub">{withFrom(t('xmasFreeDelivery'), fees.freeFrom)}</p>}
+        {fees.freeOn && fees.freeFrom > 0 && <p className="slide-sub">{siteText('xmasFreeDelivery', lang).replace('{n}', iqd(fees.freeFrom))}</p>}
         <button type="button" className="pill soft" onClick={() => setXmasOpen(true)}>{t('orderNow')}</button>
       </div>
     </section>
@@ -371,7 +386,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
       {/* 1. Order band under the header, like Starbucks (owner, 2026-09-25): a line and an Order now pill that opens the menu */}
       <div className="order-band">
         {/* not over Kirkuk's Christmas reel (owner, 2026-12-08: "remove it when this promotion plays") */}
-        {!xmas && <p>{t('greatDay')}</p>}
+        {!xmas && <p>{siteText('greatDay', lang)}</p>}
         <a className="pill band-pill" href="#menu">{t('headerOrder')}</a>
       </div>
       {/* 2. Positive Hours while it runs (7:30-12:00); once it ends, Lunch Hours takes the top and Positive Hours moves under Mars Shop (owner, 2026-09-27) */}
@@ -413,7 +428,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
           primary={t('orderNow')}
           onPrimary={() => { const it = panel.item; setPanel(null); onPick(it, { checkout: true }) }} // New this season: after Add to order, checkout (owner, 2026-09-28)
           related={giftSocks(panel.title).length ? giftSocks(panel.title) : related(panel.title)}
-          relatedTitle={giftSocks(panel.title).length ? t('giftSocks') : undefined}
+          relatedTitle={giftSocks(panel.title).length ? siteText('giftSocks', lang) : undefined}
           onClose={() => setPanel(null)}
         />
       )}

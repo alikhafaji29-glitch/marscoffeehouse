@@ -11,6 +11,7 @@ import { defaultPicks, groupsFor, summary } from '../customize'
 import { openCheckout } from '../bus'
 import { XMAS_CATS, xmasTotal } from '../christmas'
 import { feesFor } from '../staff/store'
+import { siteText } from '../siteText'
 import { withFrom } from '../serviceFee'
 
 /*
@@ -120,7 +121,7 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
         )}
 
         <footer className="combo-foot xmas-foot">
-          {step === 'pick' && <p className="xmas-shift">{t('xmasShift')}</p>}{/* owner, 2026-12-08: always in view, above the bar */}
+          {step === 'pick' && <p className="xmas-shift">{siteText('xmasShift', lang)}</p>}{/* owner, 2026-12-08: always in view, above the bar */}
           {bar && <div className={'xmas-progress' + (left ? '' : ' done')}>
             <div className="xmas-bar" role="progressbar" aria-valuemin={0} aria-valuemax={FROM} aria-valuenow={Math.min(sum, FROM)} aria-label={withFrom(t('xmasFreeDelivery'), FROM)}>
               <span style={{ width: `${pct}%` }} />

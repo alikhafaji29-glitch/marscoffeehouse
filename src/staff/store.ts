@@ -58,10 +58,21 @@ export interface XmasSet { on: boolean; start: string; end: string }
 export type HomeSec = 'events' | 'shop' | 'cotd' | 'build'
 /** Home's sections under the top slide: their order, and the ones switched off */
 export interface HomeSet { order: HomeSec[]; off: HomeSec[] }
-export interface Settings { reach: 'dashboard' | 'whatsapp'; whatsapp: string; delivery: boolean; pickup: boolean; lead?: number; cotd?: Cotd; events?: EventX[]; drivers?: Driver[]; paused?: boolean; pauseMsg?: L3; flavours?: FlavourDef[]; phone?: string; shops?: Shop[]; fees?: Partial<FeeSet>; xmas?: Partial<XmasSet>; home?: Partial<HomeSet>; shopItems?: string[] } // phone: the number customers call (owner, 2026-10-27; in the location-request WhatsApp message; also gets the 10-minute waiting-order alert, server: order-alert) // paused: no new orders, pauseMsg: the apology customers see (owner, 2026-10-26) // lead: minutes before a timed order's time that it moves from Later to Active (LEAD_MIN when missing)
+/** staff's own video or photo for a top slide (owner, 2026-12-12: "add the three most useful"). `src`: a video's path in the
+ *  `site` bucket or a photo's in `menu` (the demo build keeps an address of this device); `poster`: a video's still frame */
+export interface SlideMedia { kind: 'video' | 'image'; src: string; poster?: string }
+export type SlideId = 'positive' | 'xmas' | 'night'
+export const SLIDE_IDS: SlideId[] = ['positive', 'xmas', 'night']
+/** a slide's two cuts: tall for phones, wide for computers; one alone is used for both */
+export type SlideSet = { phone?: SlideMedia; wide?: SlideMedia }
+/** the site's sentences staff may reword (their keys in i18n.tsx); a language left empty keeps the site's own words */
+export const SITE_TEXTS = ['greatDay', 'xmasFreeDelivery', 'xmasShift', 'giftSocks'] as const
+export type SiteText = (typeof SITE_TEXTS)[number]
+export interface Settings { reach: 'dashboard' | 'whatsapp'; whatsapp: string; delivery: boolean; pickup: boolean; lead?: number; cotd?: Cotd; events?: EventX[]; drivers?: Driver[]; paused?: boolean; pauseMsg?: L3; flavours?: FlavourDef[]; phone?: string; shops?: Shop[]; fees?: Partial<FeeSet>; xmas?: Partial<XmasSet>; home?: Partial<HomeSet>; shopItems?: string[]; slides?: Partial<Record<SlideId, SlideSet>>; texts?: Partial<Record<SiteText, L3>> } // phone: the number customers call (owner, 2026-10-27; in the location-request WhatsApp message; also gets the 10-minute waiting-order alert, server: order-alert) // paused: no new orders, pauseMsg: the apology customers see (owner, 2026-10-26) // lead: minutes before a timed order's time that it moves from Later to Active (LEAD_MIN when missing)
 /** title / eyebrow: the Home section's heading and the small line above it (empty = the site's own words);
  *  photos: an item's own card picture on Home (its path in the `menu` bucket; the demo build keeps the picture itself) */
-export interface EventX { id: string; name: L3; theme: string; desc: L3; promo: L3; items: string[]; active: boolean; title?: L3; eyebrow?: L3; photos?: Record<string, string> }
+// poster: staff's poster for the event's Home section (its path in the `menu` bucket); noPoster: the section opens with its items
+export interface EventX { id: string; name: L3; theme: string; desc: L3; promo: L3; items: string[]; active: boolean; title?: L3; eyebrow?: L3; photos?: Record<string, string>; poster?: string; noPoster?: boolean }
 // skip: items of the chosen categories left out of the step (owner, 2026-10-26: whole categories, then untick items)
 export interface OfferGroup { id: string; label: L3; pick: number; mode: 'cats' | 'items'; cats: string[]; items: string[]; skip?: string[] }
 export interface Offer {

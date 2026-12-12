@@ -17,6 +17,7 @@ import { arrivalSlots, timeText } from '../orders'
 import { clockNow } from '../clock'
 import { useS } from '../staff/strings'
 import { FEATURES } from '../features'
+import { siteText } from '../siteText'
 import { withFrom } from '../serviceFee'
 import { festive, xmasTotal } from '../christmas'
 import { feesFor } from '../staff/store'
@@ -28,7 +29,7 @@ import { useStaff } from '../staff/store'
  * no app and no other ordering site (owner, 2026-09-12), so nothing else is offered.
  */
 export function OrderModal({ onClose }: { onClose: () => void }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const s = useS()
   const set = settingsFor() // the branch's order settings (staff dashboard → Tools)
   const { lines, total, clear, basket } = useCart()
@@ -212,7 +213,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
                     {freeDel ? t('xmasFreeLine') : <>{t('xmasMore').replace('{n}', iqd(fees.freeFrom - xmas))}<br /><b>{t('xmasFeeAdded')}</b></>}
                   </p>
                 )}
-                {how === 'delivery' && xmas > 0 && <p className="modal-line small xmas-shift">{t('xmasShift')}</p>}
+                {how === 'delivery' && xmas > 0 && <p className="modal-line small xmas-shift">{siteText('xmasShift', lang)}</p>}
                 <label className="order-note">
                   <span>{t('orderNoteLabel')}</span>
                   <textarea rows={2} maxLength={300} value={staffNote} onChange={(e) => setStaffNote(e.target.value)} placeholder={t('orderNotePh')} />
