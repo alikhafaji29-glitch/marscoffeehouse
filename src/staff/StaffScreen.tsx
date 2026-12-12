@@ -21,6 +21,7 @@ import { Orders, useReceiptText } from './Orders'
 import { printReceipt } from './receipt'
 import { Overview } from './Overview'
 import { Tools } from './Tools'
+import { Website } from './Website'
 import { WaLog } from './WaLog'
 import { Flavours } from './Flavours'
 import { Warehouse } from './Warehouse'
@@ -51,6 +52,7 @@ const MAIN: { id: string; key: SKey; icon: () => ReactNode }[] = [
   { id: 'deliveries', key: 'navDeliveries', icon: I.bike }, // what each delivery company owes Mars and keeps (2026-10-28)
   { id: 'events', key: 'navEvents', icon: I.events },
   { id: 'offers', key: 'navOffers', icon: I.offers },
+  { id: 'site', key: 'navSite', icon: I.eye }, // what customers see and pay: fees, slides, Home's sections, Mars Shop (owner, 2026-12-12); managers only
   { id: 'warehouse', key: 'navWarehouse', icon: I.warehouse },
 ]
 const read = (k: string, fallback: string) => { try { return sessionStorage.getItem(k) ?? fallback } catch { return fallback } }
@@ -297,6 +299,7 @@ export function StaffScreen() {
           : kind === 'deliveries' ? <Deliveries orders={orders} key={data.branch} />
             : kind === 'events' ? <Events />
               : kind === 'offers' ? <Offers />
+                : kind === 'site' ? <Website key={data.branch} />
                 : kind === 'warehouse' ? <Warehouse />
                   : kind === 'tools' ? <Tools />
                   : kind === 'walog' ? <WaLog key={data.branch} />

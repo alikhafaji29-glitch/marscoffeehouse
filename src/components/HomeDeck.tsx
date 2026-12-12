@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { onOpenBarista, onOpenBuild, openCombo } from '../bus'
 import { XmasFlow } from './XmasFlow'
 import { useLang } from '../i18n'
 import type { TKey } from '../i18n'
 import { MENU } from '../menu'
 import type { Deal, MenuItem } from '../menu'
-import { activeEvents, cotdFor, positiveOffer, useStaff } from '../staff/store'
+import { activeEvents, cotdFor, feesFor, homeFor, positiveOffer, useStaff, xmasFor, xmasHours } from '../staff/store'
+import type { HomeSec } from '../staff/store'
+import { siteText } from '../siteText'
+import { siteUrl } from '../menuAdmin'
+import { settingsFor } from '../staff/store'
+import type { SlideId } from '../staff/store'
 import type { EventX } from '../staff/store'
 import { mediaUrl, nameOf, photoOf, photoStyle } from '../menuAdmin'
 import { SEASON } from '../seasonCards'
@@ -26,7 +32,7 @@ import { PHOTOS } from '../photos'
 import { Logo } from './Header'
 import { useS } from '../staff/strings'
 import { iqd } from '../account'
-import { festive, isXmasBranch, XMAS_HOURS } from '../christmas'
+import { festive } from '../christmas'
 
 // Build Your Drink card photo: a finished iced build in the Mars cup (the builder's last frame)
 const BUILD_PHOTO = '/assets/featured/build.jpg'
@@ -144,6 +150,18 @@ function HoursVideo({ poster, phone = HOURS_CLIPS_PHONE, wide = HOURS_CLIPS_WIDE
   )
 }
 
+/* A top slide's background: the branch's own video or photo when staff uploaded one (Dashboard → Website, 2026-12-12),
+ * else the site's reel. The tall cut on phones, the wide one on computers; one alone serves both. */
+function SlideBg({ id, poster, phone, wide }: { id: SlideId; poster: string; phone?: string[]; wide?: string[] }) {
+  const own = settingsFor().slides?.[id]
+  const narrow = window.matchMedia('(max-width: 760px)').matches
+  const m = narrow ? own?.phone ?? own?.wide : own?.wide ?? own?.phone
+  if (!m) return <HoursVideo poster={poster} phone={phone} wide={wide} />
+  if (m.kind === 'image') return <img className="bg" src={mediaUrl(m.src)} alt="" draggable={false} />
+  const src = siteUrl(m.src)
+  return <HoursVideo key={src} poster={m.poster ? mediaUrl(m.poster) : poster} phone={[src]} wide={[src]} />
+}
+
 /* New this season / Mars Shop: a native horizontal scroller the customer moves by finger (or wheel);
  * it does not move on its own (owner, 2026-09-12: "only through touch scrolling"). */
 function Track({ children }: { children: React.ReactNode }) {
@@ -168,9 +186,11 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   const offerText = t('offerText').replace(/5,500|٥٥٠٠/, iqd(offer?.price ?? 5500))
   const lunchClock = useCountdown(LUNCH_HOURS) // 12:00-17:00
   const lunch = FEATURES.lunchHours ? lunchClock : { active: false, text: '' } // hidden for launch (features.ts)
-  const xmasClock = useCountdown(XMAS_HOURS)
+  const xmasClock = useCountdown(xmasHours(customerBranch)) // the branch's own hours (Dashboard → Website)
   const [xmasOpen, setXmasOpen] = useState(false) // the Christmas Collection window (XmasFlow)
-  const xmas = xmasClock.active && festive() && isXmasBranch(customerBranch)
+  const xmas = xmasClock.active && festive() && xmasFor(customerBranch).on
+  const fees = feesFor(customerBranch)
+  const home = homeFor(customerBranch) // the sections' order and the ones switched off (Dashboard → Website)
   // the Christmas reel: no Order now to the menu in the band or the header either (owner, 2026-12-08), as Positive Hours
   useEffect(() => { document.body.classList.toggle('xmas-on', xmas); return () => document.body.classList.remove('xmas-on') }, [xmas])
   const [moodOpen, setMoodOpen] = useState(false)
@@ -211,7 +231,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   const hoursSlide = (
     <section key={'hours-' + (active ? 'live' : 'pre')} className={'slide slide-photo' + (active ? ' live' : '')} id="hours" aria-labelledby="hours-title" style={{ background: '#d9c9b0' }}>
       {/* after 12:00 (pre-order) the owner's flat-lay photo instead of the video (owner, 2026-09-27) */}
-      {active ? <HoursVideo poster={window.matchMedia('(max-width: 760px)').matches ? HOURS_POSTER_PHONE : HOURS_POSTER_WIDE} /> : <img className="bg" src={PREORDER_PHOTO} alt="" draggable={false} />}
+      {active ? <SlideBg id="positive" poster={window.matchMedia('(max-width: 760px)').matches ? HOURS_POSTER_PHONE : HOURS_POSTER_WIDE} /> : <img className="bg" src={PREORDER_PHOTO} alt="" draggable={false} />}
       <div className="slide-text">
         <p className="eyebrow count" dir="auto">{active ? <>{t('offerEndsIn')} <b dir="ltr">{text}</b></> : <>{t('startsAgainAt')} <b dir="ltr">{text}</b></>}</p>
         <h2 className="slide-title" id="hours-title"><PositiveHoursMark /></h2>
@@ -237,15 +257,15 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   )
   const nightSlide = (
     <section key="night" className="slide slide-photo slide-night" id="night" aria-label="Mars CoffeeHouse" style={{ background: '#2a120a' }}>
-      <HoursVideo poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/night-pour.jpg' : '/assets/featured/night-pour-wide.jpg'} phone={NIGHT_CLIPS_PHONE} wide={NIGHT_CLIPS_WIDE} />
+      <SlideBg id="night" poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/night-pour.jpg' : '/assets/featured/night-pour-wide.jpg'} phone={NIGHT_CLIPS_PHONE} wide={NIGHT_CLIPS_WIDE} />
     </section>
   )
   // Kirkuk 16:00-24:00 in the season: the Christmas Collection reel; Order now opens the collection's window (XmasFlow)
   const xmasSlide = (
     <section key="xmas" className="slide slide-photo slide-xmas live" id="christmas" aria-label="The Christmas Collection" style={{ background: '#13285c' }}>
-      <HoursVideo poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/christmas-reel.jpg' : '/assets/featured/christmas-reel-wide.jpg'} phone={XMAS_CLIPS_PHONE} wide={XMAS_CLIPS_WIDE} />
+      <SlideBg id="xmas" poster={window.matchMedia('(max-width: 760px)').matches ? '/assets/featured/christmas-reel.jpg' : '/assets/featured/christmas-reel-wide.jpg'} phone={XMAS_CLIPS_PHONE} wide={XMAS_CLIPS_WIDE} />
       <div className="slide-text">
-        <p className="slide-sub">{t('xmasFreeDelivery')}</p>
+        {fees.freeOn && fees.freeFrom > 0 && <p className="slide-sub">{siteText('xmasFreeDelivery', lang).replace('{n}', iqd(fees.freeFrom))}</p>}
         <button type="button" className="pill soft" onClick={() => setXmasOpen(true)}>{t('orderNow')}</button>
       </div>
     </section>
@@ -254,33 +274,12 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
   // night reel until 7:30 (owner, 2026-09-27; 2026-12-08)
   const hero = active ? hoursSlide : lunch.active ? lunchSlide : xmas ? xmasSlide : nightSlide
 
-  return (
-    <div className={'deck' + (hero ? '' : ' no-hero')} id="top">
-      {/* Christmas and New Year (owner, 2026-12-02: "add them to website, the website should look like this"): a string
-          of lights across the top of the first screen and a gift at its bottom corner. Pictures only (no clicks), and
-          they come off by themselves after FESTIVE_UNTIL. They sit behind the words (owner: "the light is in front of
-          'it is a great day for positive energy'"): before the order band and the first slide, on a lower layer. */}
-      {hero && festive() && !xmas && (
-        <>
-          <img className="festive-lights" src="/assets/art/drops.png" alt="" aria-hidden="true" draggable={false} />
-          <img className="festive-gift" src="/assets/art/gift.png" alt="" aria-hidden="true" draggable={false} />
-        </>
-      )}
-      {/* 1. Order band under the header, like Starbucks (owner, 2026-09-25): a line and an Order now pill that opens the menu */}
-      <div className="order-band">
-        {/* not over Kirkuk's Christmas reel (owner, 2026-12-08: "remove it when this promotion plays") */}
-        {!xmas && <p>{t('greatDay')}</p>}
-        <a className="pill band-pill" href="#menu">{t('headerOrder')}</a>
-      </div>
-      {/* 2. Positive Hours while it runs (7:30-12:00); once it ends, Lunch Hours takes the top and Positive Hours moves under Mars Shop (owner, 2026-09-27) */}
-      {hero}
-      {xmasOpen && <XmasFlow onClose={() => setXmasOpen(false)} />}
-
-      {/* 3. New this season: full-bleed photos drifting right-to-left under a fixed title; a tap orders.
-          The branch's active event (dashboard → Events) decides it since 2026-11-23: its items are the cards, each with
-          the picture staff uploaded for it, else the campaign photo that came with the site, else its menu photo; the
-          heading and the small line above it are the event's when staff typed them. */}
-      {evs.map((ev, k) => {
+  const sections: Record<HomeSec, ReactNode> = {
+    /* 3. New this season: full-bleed photos drifting right-to-left under a fixed title; a tap orders.
+       The branch's active event (dashboard → Events) decides it since 2026-11-23: its items are the cards, each with
+       the picture staff uploaded for it, else the campaign photo that came with the site, else its menu photo; the
+       heading and the small line above it are the event's when staff typed them. */
+    events: evs.map((ev, k) => {
         const cards = seasonCards(ev)
         if (!cards.length) return null
         // the first keeps the old anchor (#seasonal links); the others their own; a second event's heading is its name
@@ -323,11 +322,10 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
             </Track>}
           </section>
         )
-      })}
-
-      {/* Mars Shop, above Coffee of the day since 2026-12-12 (owner: "put mars shop above coffee of the day"; on since 2026-12-10): the branch's socks from the menu, laid out like the event sections; a tap
-          opens the item to order. The old sample products (chocolate box, bouquet, teddy) are gone. */}
-      {FEATURES.shop && shop.length > 0 && (
+      }),
+    /* Mars Shop, above Coffee of the day since 2026-12-12 (owner: "put mars shop above coffee of the day"; on since 2026-12-10): the branch's socks from the menu, laid out like the event sections; a tap
+       opens the item to order. The old sample products (chocolate box, bouquet, teddy) are gone. */
+    shop: FEATURES.shop && shop.length > 0 && (
         <section className="slide slide-fav season-ev" id="shop" aria-labelledby="shop-title">
           <div className="slide-text fav-head">
             <p className="eyebrow">{t('shopEyebrow')}</p>
@@ -353,14 +351,13 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
             </div>
           </Track>
         </section>
-      )}
-
-      {/* Coffee of the day (owner, 2026-10-23): a slide like New this season with Mars' photos (CoffeeOfTheDay.tsx) */}
-      <CoffeeOfTheDay items={cotdItems} onPick={onPick} Shelf={Track} />
-
-      {/* 4. Your Mood Drink */}
-      {/* 4. Build Your Drink + Based On Your Mood: two 16:9 photo cards framed by white strokes (owner, 2026-09-25) */}
-      {/* 4. Build Your Drink: ONE card (owner, 2026-09-27); a tap asks: build it from your mood, or be the barista */}
+      ),
+    /* Coffee of the day (owner, 2026-10-23): a slide like New this season with Mars' photos (CoffeeOfTheDay.tsx) */
+    cotd: <CoffeeOfTheDay items={cotdItems} onPick={onPick} Shelf={Track} />,
+    /* 4. Your Mood Drink */
+    /* 4. Build Your Drink + Based On Your Mood: two 16:9 photo cards framed by white strokes (owner, 2026-09-25) */
+    /* 4. Build Your Drink: ONE card (owner, 2026-09-27); a tap asks: build it from your mood, or be the barista */
+    build: (
       <section className="slide slide-duo slide-build-one" id="mood-home" data-period={periodOf(clockNow().getHours())}>
         <article className="duo-card duo-build" onClick={startBuild}>
           {/* the Your Mood Drink photo (owner, 2026-09-28) */}
@@ -371,6 +368,35 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
           </div>
         </article>
       </section>
+    ),
+  }
+
+  return (
+    <div className={'deck' + (hero ? '' : ' no-hero')} id="top">
+      {/* Christmas and New Year (owner, 2026-12-02: "add them to website, the website should look like this"): a string
+          of lights across the top of the first screen and a gift at its bottom corner. Pictures only (no clicks), and
+          they come off by themselves after FESTIVE_UNTIL. They sit behind the words (owner: "the light is in front of
+          'it is a great day for positive energy'"): before the order band and the first slide, on a lower layer. */}
+      {hero && festive() && !xmas && (
+        <>
+          <img className="festive-lights" src="/assets/art/drops.png" alt="" aria-hidden="true" draggable={false} />
+          <img className="festive-gift" src="/assets/art/gift.png" alt="" aria-hidden="true" draggable={false} />
+        </>
+      )}
+      {/* 1. Order band under the header, like Starbucks (owner, 2026-09-25): a line and an Order now pill that opens the menu */}
+      <div className="order-band">
+        {/* not over Kirkuk's Christmas reel (owner, 2026-12-08: "remove it when this promotion plays") */}
+        {!xmas && <p>{siteText('greatDay', lang)}</p>}
+        <a className="pill band-pill" href="#menu">{t('headerOrder')}</a>
+      </div>
+      {/* 2. Positive Hours while it runs (7:30-12:00); once it ends, Lunch Hours takes the top and Positive Hours moves under Mars Shop (owner, 2026-09-27) */}
+      {hero}
+      {xmasOpen && <XmasFlow onClose={() => setXmasOpen(false)} />}
+
+      {/* The sections under the top slide, in the branch's order, without the ones switched off (Dashboard → Website,
+          owner 2026-12-12: "we need more control on staff page"). Until staff change it: the events, Mars Shop, Coffee of
+          the day, Build Your Drink. */}
+      {home.order.filter((x) => !home.off.includes(x)).map((x) => <Fragment key={x}>{sections[x]}</Fragment>)}
 
       {/* after 12:00 Positive Hours (pre-order) sits here: under Mars Shop, above the locations (owner, 2026-09-27) */}
       {!active && offerOn && hoursSlide}
@@ -402,7 +428,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
           primary={t('orderNow')}
           onPrimary={() => { const it = panel.item; setPanel(null); onPick(it, { checkout: true }) }} // New this season: after Add to order, checkout (owner, 2026-09-28)
           related={giftSocks(panel.title).length ? giftSocks(panel.title) : related(panel.title)}
-          relatedTitle={giftSocks(panel.title).length ? t('giftSocks') : undefined}
+          relatedTitle={giftSocks(panel.title).length ? siteText('giftSocks', lang) : undefined}
           onClose={() => setPanel(null)}
         />
       )}

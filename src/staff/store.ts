@@ -48,10 +48,31 @@ export interface CourierShare { kind: 'fixed' | 'pct' | 'fee' | 'both'; value: n
 export interface FlavourDef { id: string; name: L3; out?: boolean }
 /** where a branch's shop is (owner, 2026-10-27; Kirkuk has two shops): where delivery routes start */
 export interface Shop { name: string; lat: number; lng: number }
-export interface Settings { reach: 'dashboard' | 'whatsapp'; whatsapp: string; delivery: boolean; pickup: boolean; lead?: number; cotd?: Cotd; events?: EventX[]; drivers?: Driver[]; paused?: boolean; pauseMsg?: L3; flavours?: FlavourDef[]; phone?: string; shops?: Shop[] } // phone: the number customers call (owner, 2026-10-27; in the location-request WhatsApp message; also gets the 10-minute waiting-order alert, server: order-alert) // paused: no new orders, pauseMsg: the apology customers see (owner, 2026-10-26) // lead: minutes before a timed order's time that it moves from Later to Active (LEAD_MIN when missing)
+/* Dashboard → Website (owner, 2026-12-12: "we need more control on staff page"): what was fixed in the site's code is
+ * the branch's own setting. A branch that never saved one keeps what the code did (feesFor, xmasFor, homeFor below). */
+/** service: IQD on every order but a combo, 0 = none; free delivery from `freeFrom` IQD of the whole order ('all') or of
+ *  the Christmas Collection only ('xmas'); under it the usual delivery fee is added */
+export interface FeeSet { service: number; freeOn: boolean; freeFrom: number; freeScope: 'all' | 'xmas' }
+/** the Christmas Collection's top slide: on, and from when to when each day (HH:MM; an end at or before the start = midnight) */
+export interface XmasSet { on: boolean; start: string; end: string }
+export type HomeSec = 'events' | 'shop' | 'cotd' | 'build'
+/** Home's sections under the top slide: their order, and the ones switched off */
+export interface HomeSet { order: HomeSec[]; off: HomeSec[] }
+/** staff's own video or photo for a top slide (owner, 2026-12-12: "add the three most useful"). `src`: a video's path in the
+ *  `site` bucket or a photo's in `menu` (the demo build keeps an address of this device); `poster`: a video's still frame */
+export interface SlideMedia { kind: 'video' | 'image'; src: string; poster?: string }
+export type SlideId = 'positive' | 'xmas' | 'night'
+export const SLIDE_IDS: SlideId[] = ['positive', 'xmas', 'night']
+/** a slide's two cuts: tall for phones, wide for computers; one alone is used for both */
+export type SlideSet = { phone?: SlideMedia; wide?: SlideMedia }
+/** the site's sentences staff may reword (their keys in i18n.tsx); a language left empty keeps the site's own words */
+export const SITE_TEXTS = ['greatDay', 'xmasFreeDelivery', 'xmasShift', 'giftSocks'] as const
+export type SiteText = (typeof SITE_TEXTS)[number]
+export interface Settings { reach: 'dashboard' | 'whatsapp'; whatsapp: string; delivery: boolean; pickup: boolean; lead?: number; cotd?: Cotd; events?: EventX[]; drivers?: Driver[]; paused?: boolean; pauseMsg?: L3; flavours?: FlavourDef[]; phone?: string; shops?: Shop[]; fees?: Partial<FeeSet>; xmas?: Partial<XmasSet>; home?: Partial<HomeSet>; shopItems?: string[]; slides?: Partial<Record<SlideId, SlideSet>>; texts?: Partial<Record<SiteText, L3>> } // phone: the number customers call (owner, 2026-10-27; in the location-request WhatsApp message; also gets the 10-minute waiting-order alert, server: order-alert) // paused: no new orders, pauseMsg: the apology customers see (owner, 2026-10-26) // lead: minutes before a timed order's time that it moves from Later to Active (LEAD_MIN when missing)
 /** title / eyebrow: the Home section's heading and the small line above it (empty = the site's own words);
  *  photos: an item's own card picture on Home (its path in the `menu` bucket; the demo build keeps the picture itself) */
-export interface EventX { id: string; name: L3; theme: string; desc: L3; promo: L3; items: string[]; active: boolean; title?: L3; eyebrow?: L3; photos?: Record<string, string> }
+// poster: staff's poster for the event's Home section (its path in the `menu` bucket); noPoster: the section opens with its items
+export interface EventX { id: string; name: L3; theme: string; desc: L3; promo: L3; items: string[]; active: boolean; title?: L3; eyebrow?: L3; photos?: Record<string, string>; poster?: string; noPoster?: boolean }
 // skip: items of the chosen categories left out of the step (owner, 2026-10-26: whole categories, then untick items)
 export interface OfferGroup { id: string; label: L3; pick: number; mode: 'cats' | 'items'; cats: string[]; items: string[]; skip?: string[] }
 export interface Offer {
@@ -250,6 +271,27 @@ export const customerBranch = () => state.customerBranch
 export const setCustomerBranch = (b: BranchId) => update(() => ({ customerBranch: b, branchChosen: true }))
 export const settingsFor = (b: BranchId = state.customerBranch): Settings => state.settings[b] ?? NO_SETTINGS
 export const cotdFor = (b: BranchId = state.customerBranch): Cotd => settingsFor(b).cotd ?? COTD_DEFAULT
+/** a branch's fees. Until staff save their own: Erbil 500 IQD service fee and free delivery from 6,000 IQD of the order
+ *  (owner, 2026-12-11), Kirkuk no service fee and free delivery from 6,000 IQD of the Christmas Collection (2026-12-08).
+ *  The database sets the same service fee on every order (orders_service_fee reads these settings). */
+export const feesFor = (b: BranchId = state.customerBranch): FeeSet => ({
+  ...(b === 'erbil' ? { service: 500, freeOn: true, freeFrom: 6000, freeScope: 'all' as const } : { service: 0, freeOn: b === 'kirkuk', freeFrom: 6000, freeScope: 'xmas' as const }),
+  ...settingsFor(b).fees,
+})
+/** a branch's Christmas slide: Kirkuk and Erbil, 4:00 pm to midnight, until staff change it */
+export const xmasFor = (b: BranchId = state.customerBranch): XmasSet => ({ on: b === 'kirkuk' || b === 'erbil', start: '16:00', end: '00:00', ...settingsFor(b).xmas })
+/** the Christmas slide's daily window for useCountdown */
+export function xmasHours(b?: BranchId): [{ h: number; m: number }, { h: number; m: number }] {
+  const x = xmasFor(b), a = hm(x.start), z = hm(x.end)
+  return [a, z.h * 60 + z.m <= a.h * 60 + a.m ? { h: 24, m: 0 } : z]
+}
+export const HOME_SECS: HomeSec[] = ['events', 'shop', 'cotd', 'build']
+/** Home's sections in the branch's order (one the saved order does not name goes last), and the ones switched off */
+export function homeFor(b: BranchId = state.customerBranch): HomeSet {
+  const h = settingsFor(b).home
+  const order = (h?.order ?? []).filter((x, i, l) => HOME_SECS.includes(x) && l.indexOf(x) === i)
+  return { order: [...order, ...HOME_SECS.filter((x) => !order.includes(x))], off: (h?.off ?? []).filter((x) => HOME_SECS.includes(x)) }
+}
 /** the list of branches changed: put it in place, and move whoever is looking at a branch that is gone or hidden */
 export function setBranches(list: Branch[]) {
   if (!list.length) return

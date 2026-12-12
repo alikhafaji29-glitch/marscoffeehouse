@@ -3,6 +3,7 @@ import type { MouseEvent } from 'react'
 import { LANGS, useLang } from '../i18n'
 import type { Lang } from '../i18n'
 import { openBuild } from '../bus'
+import { shopOn } from '../shop'
 import { FEATURES } from '../features'
 import { useAccount } from '../account'
 import { Notifications } from './Notifications'
@@ -24,7 +25,7 @@ export function SectionsMenu({ onClose }: { onClose: () => void }) {
     ...(FEATURES.barista ? [{ href: '#mood-home', label: t('cardBuild'), onClick: (e: MouseEvent) => { e.preventDefault(); onClose(); openBuild() } }] : []),
     // "Based On Your Mood" (owner 2026-09-14); with the barista games hidden it opens the mood game itself
     { href: '#mood-home', label: t('sectionsMood'), onClick: FEATURES.barista ? undefined : (e: MouseEvent) => { e.preventDefault(); onClose(); openBuild() } },
-    ...(FEATURES.shop ? [{ href: '#shop', label: t('shopTitle') }] : []),
+    ...(shopOn() ? [{ href: '#shop', label: t('shopTitle') }] : []),
     ...(FEATURES.community ? [{ href: '#community', label: t('cardCommunity') }] : []),
     { href: '#hours', label: t('cardHours') },
   ]
