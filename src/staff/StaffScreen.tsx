@@ -23,6 +23,7 @@ import { Overview } from './Overview'
 import { Tools } from './Tools'
 import { Website } from './Website'
 import { WaLog } from './WaLog'
+import { StockLog } from './StockLog'
 import { Flavours } from './Flavours'
 import { Warehouse } from './Warehouse'
 import { backendOn } from '../backend'
@@ -207,7 +208,7 @@ export function StaffScreen() {
   const catId = kind === 'cat' || kind === 'new' || kind === 'editcat' ? arg : kind === 'item' ? categoryOf(arg) : ''
   const catName = (id: string) => (id === 'all' ? s('allCategories') : catLabel(id, lang))
   const group = FOOD_CATS.includes(catId) || page === 'newcat:food' ? s('navFood') : s('navDrinks')
-  const title = kind === 'cat' ? catName(arg) : kind === 'item' ? s('editItem') : kind === 'new' ? s('addItem') : kind === 'newcat' ? s('addCategory') : kind === 'editcat' ? s('renameCategory') : kind === 'tools' ? s('navTools') : kind === 'walog' ? s('navWaLog') : kind === 'flavours' ? s('navFlavours') : kind === 'branches' ? s('navBranches') : s(MAIN.find((m) => m.id === kind)?.key ?? 'navDashboard')
+  const title = kind === 'cat' ? catName(arg) : kind === 'item' ? s('editItem') : kind === 'new' ? s('addItem') : kind === 'newcat' ? s('addCategory') : kind === 'editcat' ? s('renameCategory') : kind === 'tools' ? s('navTools') : kind === 'stocklog' ? s('navStockLog') : kind === 'walog' ? s('navWaLog') : kind === 'flavours' ? s('navFlavours') : kind === 'branches' ? s('navBranches') : s(MAIN.find((m) => m.id === kind)?.key ?? 'navDashboard')
   const catLink = (id: string) => (
     <button key={id} type="button" className={'d-nav-sub' + (catId === id && kind === 'cat' ? ' on' : catId === id ? ' near' : '')} onClick={() => go('cat:' + id)} title={catName(id)}>
       {id === 'all' && <I.dashboard />}<span>{catName(id)}</span>
@@ -261,6 +262,9 @@ export function StaffScreen() {
           <button type="button" className={kind === 'tools' ? 'on' : ''} aria-current={kind === 'tools' ? 'page' : undefined} onClick={() => go('tools')} title={s('navTools')}>
             <I.tools /><span>{s('navTools')}</span>
           </button>
+          <button type="button" className={kind === 'stocklog' ? 'on' : ''} aria-current={kind === 'stocklog' ? 'page' : undefined} onClick={() => go('stocklog')} title={s('navStockLog')}>
+            <I.warehouse /><span>{s('navStockLog')}</span>
+          </button>
           <button type="button" className={kind === 'walog' ? 'on' : ''} aria-current={kind === 'walog' ? 'page' : undefined} onClick={() => go('walog')} title={s('navWaLog')}>
             <I.whatsapp /><span>{s('navWaLog')}</span>
           </button>
@@ -303,6 +307,7 @@ export function StaffScreen() {
                 : kind === 'warehouse' ? <Warehouse />
                   : kind === 'tools' ? <Tools />
                   : kind === 'walog' ? <WaLog key={data.branch} />
+                  : kind === 'stocklog' ? <StockLog key={data.branch} />
                   : kind === 'flavours' ? <Flavours key={data.branch} />
                     : kind === 'branches' && owner ? <Branches />
                     : kind === 'cat' ? <Category id={arg} go={go} key={arg} />

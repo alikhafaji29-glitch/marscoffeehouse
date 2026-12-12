@@ -305,6 +305,19 @@ export async function mergeOrders(keep: Order, absorb: Order): Promise<string | 
   return null
 }
 
+/** the stock log (owner, 2026-12-12): each time one of the branch's items went out of stock or came back, oldest
+ *  first, from `from` to `to`. It starts on the day the log was added. Null when it cannot be read. */
+export type StockLogRow = { id: number; item: string; went: 'off' | 'on'; at: number; until?: number; by?: string }
+export async function readStockLog(branch: string, from: Date, to: Date): Promise<StockLogRow[] | null> {
+  const sb = backendOn ? await getClient() : null
+  if (!sb) return null
+  const { data, error } = await sb.from('stock_log').select('id,item,went,at,until,by_name')
+    .eq('branch', branch).gte('at', from.toISOString()).lt('at', to.toISOString()).order('at', { ascending: true }).limit(2000)
+  if (error) { console.warn('[backend] stock log not read:', error.message); return null }
+  type Row = { id: number; item: string; went: 'off' | 'on'; at: string; until: string | null; by_name: string | null }
+  return (data as Row[]).map((r) => ({ id: r.id, item: r.item, went: r.went, at: Date.parse(r.at), until: r.until ? Date.parse(r.until) : undefined, by: r.by_name ?? undefined }))
+}
+
 /** the WhatsApp log (decision 205): the branch's messages to drivers on one day, newest first, with what Meta
  *  reported for each (sent / delivered / read / failed). Null when there is no backend or it cannot be read. */
 export type WaLogRow = {
