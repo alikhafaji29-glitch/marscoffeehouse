@@ -514,3 +514,16 @@ button.d-chip.on { background: var(--d-ink); color: #fff; }
 .dash .d-btn.out-for-btn:hover, .dash .d-btn.out-for-btn:focus-visible { border-color: var(--navy); background: rgba(20, 40, 92, 0.05); }
 .out-for-item { margin: 0; }
 .sm-stock .out-back { display: block; font-size: 0.75rem; opacity: 0.75; white-space: nowrap; }
+
+/* Website (2026-12-12): the top slides' rows and Home's sections list */
+.d-site-slide { display: grid; gap: 0.7rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--d-line); }
+.d-site-secs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.d-site-secs li { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid var(--d-line); border-radius: 0.8rem; background: #fff; }
+.d-site-secs li.off { background: var(--d-soft); }
+.d-site-secs li.off > div { opacity: 0.6; }
+.d-site-secs li > div { flex: 1 1 auto; min-width: 0; display: grid; }
+.d-site-secs li small { color: var(--d-mute); font-size: 0.8rem; }
+.d-site-n { flex: none; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border-radius: 50%; background: rgba(32, 52, 105, 0.09); font-weight: 700; font-size: 0.85rem; }
+.d-site-move { display: inline-flex; flex: none; }
+.d-site-move .d-icon-btn { width: 2.2rem; height: 2.2rem; }
+.d-site-move .d-icon-btn:disabled { opacity: 0.25; cursor: default; }

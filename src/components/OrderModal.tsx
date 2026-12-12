@@ -17,8 +17,9 @@ import { arrivalSlots, timeText } from '../orders'
 import { clockNow } from '../clock'
 import { useS } from '../staff/strings'
 import { FEATURES } from '../features'
-import { FREE_DELIVERY_FROM, SERVICE_FEE } from '../serviceFee'
-import { festive, isXmasBranch, XMAS_FREE_FROM, xmasTotal } from '../christmas'
+import { withFrom } from '../serviceFee'
+import { festive, xmasTotal } from '../christmas'
+import { feesFor } from '../staff/store'
 import { useStaff } from '../staff/store'
 
 /*
@@ -33,7 +34,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const { lines, total, clear, basket } = useCart()
   // Kirkuk's Christmas Collection: 6,000 IQD or more of it on a delivery order is delivered free (christmas.ts)
   const { customerBranch } = useStaff()
-  const xmas = isXmasBranch(customerBranch) && festive() ? xmasTotal(lines) : 0
+  const xmas = festive() ? xmasTotal(lines) : 0 // a branch without the collection has none of it in the basket
   const a = useAccount()
   const [note, setNote] = useState('')
   const [staffNote, setStaffNote] = useState('') // the customer's note for the café
@@ -72,16 +73,21 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   // Erbil (owner, 2026-12-11: "500 service fee always, if the order is under 6000 add delivery fee, if exceeds 6000 only
   // service fee without delivery fee"): every order pays the service fee; a delivery of 6,000 IQD or more (the items,
   // before the fee) is delivered free, under that the usual delivery fee is added. Kirkuk keeps the Christmas rule.
-  const erbil = customerBranch === 'erbil'
-  const freeDel = how === 'delivery' && (erbil ? total >= FREE_DELIVERY_FROM : xmas >= XMAS_FREE_FROM)
-  const feeDue = how === 'delivery' && (erbil || xmas > 0) && !freeDel // under 6,000: the order goes through, the usual delivery fee is added
-  // Erbil's 500 IQD service fee, on every order, delivery or pickup (the database checks it: orders_service_fee)
-  const svc = erbil ? SERVICE_FEE : 0
+  // The numbers are the branch's own since 2026-12-12 (Dashboard → Website; feesFor): the service fee, whether delivery
+  // is free from an amount, and what counts toward it: the whole order ('all', Erbil) or the Christmas Collection ('xmas').
+  const fees = feesFor(customerBranch)
+  const whole = fees.freeScope === 'all'
+  const freeRule = fees.freeOn && fees.freeFrom > 0 && (whole || festive())
+  const counted = whole ? total : xmas
+  const freeDel = how === 'delivery' && freeRule && counted >= fees.freeFrom
+  const feeDue = how === 'delivery' && freeRule && (whole || xmas > 0) && !freeDel // under the amount: the order goes through, the usual delivery fee is added
+  // the service fee, on every order, delivery or pickup (the database checks it: orders_service_fee)
+  const svc = Math.max(0, fees.service || 0)
   const grand = total + svc
   const delivFlag = { ...(freeDel ? { freeDelivery: true } : feeDue ? { deliveryFeeDue: true } : {}), ...(svc && { serviceFee: svc }) }
   // orders by WhatsApp: the order written out, for the customer to send to the branch
   const waLink = placed && set.reach === 'whatsapp'
-    ? `https://wa.me/${set.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent([`Mars CoffeeHouse · #${placed.id}`, ...placed.items, ...(placed.serviceFee ? [s('inclFee', { n: iqd(placed.serviceFee) })] : []), `${iqd(placed.total)} IQD`, ...(placed.freeDelivery ? [t(placed.branch === 'erbil' ? 'freeDelLine' : 'xmasFreeLine')] : placed.deliveryFeeDue ? [t('xmasFeeLine')] : []), ...(placed.delivery ? [`${t('getDelivery')}: ${placed.delivery.address} · ${placed.delivery.phone}`, placed.delivery.location ? mapsLink(placed.delivery.location) : ''].filter(Boolean) : [t('getPickup'), ...(placed.arriveAt ? [s('arriveAt', { t: timeText(placed.arriveAt) })] : [])]), ...(placed.note ? [`${t('orderNote')}: ${placed.note}`] : [])].join('\n'))}`
+    ? `https://wa.me/${set.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent([`Mars CoffeeHouse · #${placed.id}`, ...placed.items, ...(placed.serviceFee ? [s('inclFee', { n: iqd(placed.serviceFee) })] : []), `${iqd(placed.total)} IQD`, ...(placed.freeDelivery ? [(feesFor(placed.branch).freeScope === 'all' ? withFrom(t('freeDelLine'), feesFor(placed.branch).freeFrom) : t('xmasFreeLine'))] : placed.deliveryFeeDue ? [t('xmasFeeLine')] : []), ...(placed.delivery ? [`${t('getDelivery')}: ${placed.delivery.address} · ${placed.delivery.phone}`, placed.delivery.location ? mapsLink(placed.delivery.location) : ''].filter(Boolean) : [t('getPickup'), ...(placed.arriveAt ? [s('arriveAt', { t: timeText(placed.arriveAt) })] : [])]), ...(placed.note ? [`${t('orderNote')}: ${placed.note}`] : [])].join('\n'))}`
     : ''
 
   const itemLines = () => lines.map((l) => `${l.name}${l.size ? ` (${l.size})` : ''}${l.opts?.length ? ` · ${l.opts.join(', ')}` : ''} ×${l.qty}`)
@@ -196,14 +202,14 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
                     {arriveAt > 0 && <small className="arrive-in">{s('arriveIn', { n: Math.max(1, Math.round((arriveAt - now) / 60_000)) })}</small>}
                   </div>
                 ) })()}
-                {how === 'delivery' && erbil && (
+                {how === 'delivery' && freeRule && whole && (
                   <p className={'modal-line small xmas-free' + (freeDel ? ' on' : '')} role="status">
-                    {freeDel ? t('freeDelLine') : <>{t('freeDelMore').replace('{n}', iqd(FREE_DELIVERY_FROM - total))}<br /><b>{t('xmasFeeAdded')}</b></>}
+                    {freeDel ? withFrom(t('freeDelLine'), fees.freeFrom) : <>{t('freeDelMore').replace('{n}', iqd(fees.freeFrom - total))}<br /><b>{t('xmasFeeAdded')}</b></>}
                   </p>
                 )}
-                {how === 'delivery' && !erbil && xmas > 0 && (
+                {how === 'delivery' && freeRule && !whole && xmas > 0 && (
                   <p className={'modal-line small xmas-free' + (freeDel ? ' on' : '')} role="status">
-                    {freeDel ? t('xmasFreeLine') : <>{t('xmasMore').replace('{n}', iqd(XMAS_FREE_FROM - xmas))}<br /><b>{t('xmasFeeAdded')}</b></>}
+                    {freeDel ? t('xmasFreeLine') : <>{t('xmasMore').replace('{n}', iqd(fees.freeFrom - xmas))}<br /><b>{t('xmasFeeAdded')}</b></>}
                   </p>
                 )}
                 {how === 'delivery' && xmas > 0 && <p className="modal-line small xmas-shift">{t('xmasShift')}</p>}

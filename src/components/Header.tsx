@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react'
 import { LANGS, useLang } from '../i18n'
 import type { Lang } from '../i18n'
 import { openBuild } from '../bus'
+import { shopOn } from '../shop'
 import { FEATURES } from '../features'
 import { useAccount } from '../account'
 import { SectionsMenu } from './SectionsMenu'
@@ -76,7 +77,7 @@ export function Header() {
           <a href="#menu">{t('menu')}</a>
           {FEATURES.barista && <a href="#mood-home" onClick={(e: MouseEvent) => { e.preventDefault(); openBuild() }}>{t('navBuild')}</a>}
           <a href="#mood-home" onClick={FEATURES.barista ? undefined : (e: MouseEvent) => { e.preventDefault(); openBuild() }}>{t('navMood')}</a>
-          {FEATURES.shop && <a href="#shop">{t('navShop')}</a>}
+          {shopOn() && <a href="#shop">{t('navShop')}</a>}
           {FEATURES.community && <a href="#community">{t('navCommunity')}</a>}
           <a href="#hours">{t('navHours')}</a>
           <a href="#account">{t('navAccount')}</a>

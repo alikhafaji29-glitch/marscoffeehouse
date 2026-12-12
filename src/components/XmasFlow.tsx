@@ -1,4 +1,4 @@
-import { isShopItem } from '../shop'
+import { isSock } from '../shop'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLang } from '../i18n'
@@ -9,7 +9,9 @@ import type { MenuItem } from '../menu'
 import { nameOf, photoOf, photoStyle } from '../menuAdmin'
 import { defaultPicks, groupsFor, summary } from '../customize'
 import { openCheckout } from '../bus'
-import { XMAS_CATS, XMAS_FREE_FROM, xmasTotal } from '../christmas'
+import { XMAS_CATS, xmasTotal } from '../christmas'
+import { feesFor } from '../staff/store'
+import { withFrom } from '../serviceFee'
 
 /*
  * The Christmas Collection window (owner, 2026-12-08: "opens a window just like positive hours, show the Christmas
@@ -23,7 +25,7 @@ import { XMAS_CATS, XMAS_FREE_FROM, xmasTotal } from '../christmas'
  * once more after "Add to basket", as a step of their own; one who picked socks goes straight to the checkout.
  */
 const priceOf = (it: MenuItem) => (Array.isArray(it.price) ? it.price[0] : it.price)
-const isSocks = isShopItem
+const isSocks = isSock
 
 export function XmasFlow({ onClose }: { onClose: () => void }) {
   const { t, lang } = useLang()
@@ -38,8 +40,11 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
   const picked = items.reduce((n, it) => n + (qty[it.name] ?? 0) * priceOf(it), 0)
   const count = Object.values(qty).reduce((a, b) => a + b, 0)
   const sum = xmasTotal(lines) + picked // the collection already in the basket counts too
-  const left = Math.max(0, XMAS_FREE_FROM - sum)
-  const pct = Math.min(100, Math.round((sum / XMAS_FREE_FROM) * 100))
+  // the branch's free-delivery amount (Dashboard → Website); with free delivery switched off the bar is not shown
+  const fees = feesFor()
+  const FROM = fees.freeFrom, bar = fees.freeOn && FROM > 0
+  const left = Math.max(0, FROM - sum)
+  const pct = Math.min(100, Math.round((sum / (FROM || 1)) * 100))
   const finish = () => {
     for (const it of items) {
       const n = qty[it.name]
@@ -65,7 +70,7 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
       <div className="combo xmas-flow" role="dialog" aria-modal="true" aria-labelledby="xmas-title" onClick={(e) => e.stopPropagation()}>
         <header className="combo-head">
           <div>
-            <p className="combo-eyebrow">{step === 'socks' ? t('socksEyebrow') : t('xmasEyebrow')}</p>
+            <p className="combo-eyebrow">{step === 'socks' ? t('socksEyebrow') : bar ? withFrom(t('xmasEyebrow'), FROM) : ''}</p>
             <h2 id="xmas-title">{step === 'socks' ? t('socksTitle') : t('xmasTitle')}</h2>
           </div>
           <button type="button" className="combo-close" onClick={onClose} aria-label={t('close')}>
@@ -116,8 +121,8 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
 
         <footer className="combo-foot xmas-foot">
           {step === 'pick' && <p className="xmas-shift">{t('xmasShift')}</p>}{/* owner, 2026-12-08: always in view, above the bar */}
-          <div className={'xmas-progress' + (left ? '' : ' done')}>
-            <div className="xmas-bar" role="progressbar" aria-valuemin={0} aria-valuemax={XMAS_FREE_FROM} aria-valuenow={Math.min(sum, XMAS_FREE_FROM)} aria-label={t('xmasFreeDelivery')}>
+          {bar && <div className={'xmas-progress' + (left ? '' : ' done')}>
+            <div className="xmas-bar" role="progressbar" aria-valuemin={0} aria-valuemax={FROM} aria-valuenow={Math.min(sum, FROM)} aria-label={withFrom(t('xmasFreeDelivery'), FROM)}>
               <span style={{ width: `${pct}%` }} />
             </div>
             <p className="xmas-progress-text">
@@ -125,9 +130,9 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
                 {left ? t('xmasMore').replace('{n}', iqd(left)) : t('xmasFreeLine')}
                 {left > 0 && count > 0 && <b className="xmas-fee-note">{t('xmasFeeAdded')}</b>}
               </span>
-              <small dir="ltr">{left ? `${iqd(sum)} / ${iqd(XMAS_FREE_FROM)} IQD` : `${iqd(sum)} IQD`}</small>{/* past 6,000 the real total (owner, 2026-12-08) */}
+              <small dir="ltr">{left ? `${iqd(sum)} / ${iqd(FROM)} IQD` : `${iqd(sum)} IQD`}</small>{/* past 6,000 the real total (owner, 2026-12-08) */}
             </p>
-          </div>
+          </div>}
           {step === 'socks' ? (
             <>
               <button type="button" className="combo-next" disabled={!socksN} onClick={finish}>
