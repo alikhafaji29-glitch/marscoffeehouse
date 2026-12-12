@@ -298,7 +298,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
             ) : (
             <div className="slide-text fav-head">
               <p className="eyebrow">{ev.eyebrow?.[lang] || ev.eyebrow?.en || t('coffeeEyebrow')}</p>
-              <h2 className="slide-title" id={'fav-title-' + ev.id}>{ev.title?.[lang] || ev.title?.en || (k || poster ? evName : t('seasonEyebrow'))}</h2>
+              <h2 className="slide-title" id={'fav-title-' + ev.id}>{ev.title?.[lang] || ev.title?.en || evName /* every event's own name, the first too (owner, 2026-12-12); it was "New this season" */}</h2>
             </div>
             )}
             {shown && <Track>
