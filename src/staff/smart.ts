@@ -72,6 +72,22 @@ const lineOf = (line: string): [string, number] => {
   const m = /\s*×(\d+)\s*$/.exec(line)
   return [(m ? line.slice(0, m.index) : line).split(' · ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim(), m ? Number(m[1]) : 1]
 }
+/** Everything one customer ordered since a time (owner, 2026-12-13: "a button that shows what they ordered in total,
+ *  like caesar sandwich x5"): the items of their orders, added up, most ordered first, and how many orders that was.
+ *  Cancelled orders and free replacement gifts are left out. `phone` is matched on its last 10 digits, as the report does. */
+export function customerItems(orders: Order[], phone: string, since: number, now: number): { items: [string, number][]; orders: number } {
+  const key = phone.replace(/\D/g, '').slice(-10)
+  const units = new Map<string, number>()
+  let n = 0
+  for (const o of orders) {
+    if ((o.delivery?.phone || o.customer?.phone || '').replace(/\D/g, '').slice(-10) !== key) continue
+    const t = countAt(o)
+    if (o.status === 'cancelled' || o.replenish || t < since || t > now) continue
+    n++
+    for (const l of o.items) { const [name, q] = lineOf(l); units.set(name, (units.get(name) ?? 0) + q) }
+  }
+  return { items: [...units].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), orders: n }
+}
 /** the demo build: the same counting as the database's `customer_report`, over this device's orders */
 export function customersFromOrders(orders: Order[], branch: string | null, from: number, to: number, items: string[], catItems: string[], now: number): Customer[] {
   const by = new Map<string, { c: Customer; units: Map<string, number>; nameAt: number; branchAt: number }>()

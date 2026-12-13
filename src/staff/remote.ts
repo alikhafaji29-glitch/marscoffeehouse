@@ -218,6 +218,18 @@ export async function customerReport(branch: string | null, from: number, to: nu
   }
   return out
 }
+/** every order of one customer, by the last 10 digits of their phone (the Customers page's items window, 2026-12-13);
+ *  a branch, or null for every branch the caller may read; null = could not read */
+export async function customerOrders(branch: string | null, phone: string): Promise<Order[] | null> {
+  const sb = await getClient()
+  const tail = phone.replace(/\D/g, '').slice(-10)
+  if (!sb || tail.length !== 10) return null
+  let q = sb.from('orders').select('*').or(`customer_phone.ilike.%${tail},delivery_phone.ilike.%${tail}`).order('created_at', { ascending: false }).limit(1000)
+  if (branch) q = q.eq('branch', branch)
+  const { data, error } = await q
+  if (error) { console.warn('[backend] customer orders not read:', error.message); return null }
+  return (data as OrderRow[]).map(fromRow)
+}
 /** every order of a branch placed between two times, for Analytics (2026-11-23): the dashboard itself keeps only the
  *  latest 300, so a week or a month was counted short; null = could not read */
 export async function ordersInRange(branch: string, from: number, to: number): Promise<Order[] | null> {
