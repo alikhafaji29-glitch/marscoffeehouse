@@ -5,10 +5,10 @@
 // 10-minute download link for each. Header x-report-key (the vault key, as period-report); ?kind=weekly|monthly;
 // ?end=YYYY-MM-DD is the day after the period, as period-report (monthly: any day of the next month).
 // Also from the staff dashboard (owner: "yes, add it": Reports, Download report): POST { kind, end, branch } with a
-// manager's sign-in (the owner's is every branch) returns that branch's PDF as base64; nothing is stored.
+// manager's sign-in (the owner's is every branch), or a role given the reports right, returns that branch's PDF as base64; nothing is stored.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { buildReport } from './pdf.ts'
+import { buildReport, stockOut } from './pdf.ts'
 import type { Compare, Figures } from './pdf.ts'
 
 const IRAQ = 3 * 3600 * 1000
@@ -147,6 +147,7 @@ async function build(db: SupabaseClient, kind: 'weekly' | 'monthly', given: numb
   }
   const settings = ((cfgs ?? []).find((c) => c.branch === branch)?.settings ?? {}) as { drivers?: Driver[]; phone?: string }
   const f = figures(kind, branch, rows, from, end, beforeFrom, period, beforeLabel, settings.drivers ?? [], settings.phone ?? '', made)
+  f.stock = kind === 'weekly' ? await stockOut(db, branch, from, end) : null // the weekly report lists what was switched out of stock
   const pdf = await buildReport(f, fonts)
   return { f, pdf, from, file: `Mars ${kind} report ${BRANCH[branch]} ${kind === 'monthly' ? period : iso(from)}.pdf` }
 }
@@ -178,8 +179,9 @@ async function byStaff(req: Request, db: SupabaseClient) {
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, apikey, { global: { headers: { Authorization: auth } }, auth: { persistSession: false, autoRefreshToken: false } })
   const { data: u } = await sb.auth.getUser()
   if (!u?.user || u.user.is_anonymous) return json(403, { ok: false, reason: 'not_staff' })
-  const { data: staff } = await sb.from('staff').select('branch,role').eq('user_id', u.user.id).maybeSingle()
-  if (!staff || staff.role !== 'manager' || (staff.branch && staff.branch !== branch)) return json(403, { ok: false, reason: 'not_manager' })
+  // a manager of that branch (or the owner), or a role the branch's manager gave the reports right (owner, 2026-12-13)
+  const { data: may } = await sb.rpc('staff_may', { p_branch: branch, p_right: 'reports' })
+  if (may !== true) return json(403, { ok: false, reason: 'not_manager' })
   const { data: cfgs } = await db.from('branch_config').select('branch,settings')
   const b = await build(db, kind, Date.parse(end + 'T00:00:00Z'), branch, await fontsOnce(), (cfgs ?? []) as { branch: string; settings: unknown }[])
   if ('error' in b) return json(200, { ok: false, reason: 'read' })

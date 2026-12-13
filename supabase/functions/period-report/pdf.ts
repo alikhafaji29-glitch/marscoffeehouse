@@ -12,6 +12,36 @@ export type Figures = {
   cancel: { n: number; lost: number }; reasons: [string, number][]; gifts: number; disc: { n: number; amt: number }
   companies: [string, number, number, number][]; customers: { all: number; twice: number }
   wait: number | null; prep: number | null; over10: number; timed: number; compare: Compare
+  stock?: StockRow[] | null // weekly: items switched out of stock; null = not in this report
+}
+// one item's time out of stock in the period. A spell: went off at (null = before the period), came back at (null = still out), minutes out inside the period
+export type StockRow = { item: string; times: number; min: number; spells: [number | null, number | null, number][] }
+
+/** Items switched out of stock in the period, from the stock log (owner, 2026-12-13: "add the items switched out of stock
+ *  in the weekly report", then "add how many times and date and time"): per item, how many times it was switched off in
+ *  the period, the minutes out inside the period, and each spell with its times; longest out first.
+ *  `from` / `end` are Iraq days as UTC numbers, as in index.ts. An item that was already out when the period began counts
+ *  from the period's start; one still out counts up to now. The log began on 12 Dec 2026: nothing is known before it. */
+// deno-lint-ignore no-explicit-any
+export async function stockOut(db: { from: (t: string) => any }, branch: string, from: number, end: number, now = Date.now()): Promise<StockRow[]> {
+  const IRAQ = 3 * 3600e3
+  const a = from - IRAQ, z = end - IRAQ, b = Math.min(z, now)
+  const { data } = await db.from('stock_log').select('item,went,at').eq('branch', branch).gte('at', new Date(a - 35 * 86400e3).toISOString()).lt('at', new Date(z).toISOString()).order('at').limit(5000)
+  type S = { off: number | null; row: StockRow }
+  const m = new Map<string, S>()
+  const close = (s: S, on: number | null) => {
+    const start = Math.max(s.off!, a), stop = on ?? b
+    if (stop > start) { const min = Math.round((stop - start) / 60000); s.row.min += min; s.row.spells.push([s.off! >= a ? s.off : null, on, min]) }
+    s.off = null
+  }
+  for (const r of (data ?? []) as { item: string; went: string; at: string }[]) {
+    const t = Date.parse(r.at), s: S = m.get(r.item) ?? { off: null, row: { item: r.item, times: 0, min: 0, spells: [] } }
+    if (r.went === 'off') { if (s.off === null) s.off = t; if (t >= a) s.row.times++ }
+    else if (s.off !== null) { if (t > a) close(s, t); else s.off = null }
+    m.set(r.item, s)
+  }
+  for (const s of m.values()) if (s.off !== null) close(s, null)
+  return [...m.values()].map((s) => s.row).filter((r) => r.spells.length).sort((x, y) => y.min - x.min || y.times - x.times)
 }
 
 const iqd = (n: number) => Math.round(n).toLocaleString('en-US')
@@ -23,7 +53,7 @@ const dayLabel = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('e
 
 export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
   const NAVY = rgb(0.13, 0.19, 0.42), INK = rgb(0.12, 0.12, 0.18), MUTED = rgb(0.42, 0.44, 0.5), LINE = rgb(0.86, 0.87, 0.9), SOFT = rgb(0.95, 0.96, 0.98), ORANGE = rgb(0.91, 0.51, 0.23), WHITE = rgb(1, 1, 1), PALE = rgb(0.85, 0.88, 0.96), RED = rgb(0.7, 0.16, 0.12)
-  const RTL = /[֐-ࣿﭐ-﷿ﹰ-﻿]/
+  const RTL = /[\u0590-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
   const reg = await doc.embedFont(fonts[0], { subset: true })
@@ -33,7 +63,7 @@ export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
   type Opt = { size?: number; f?: PDFFont; color?: ReturnType<typeof rgb>; align?: 'left' | 'right' | 'center' }
   // one line; Arabic / Kurdish is shaped by fontkit, number and Latin runs inside it are laid out right to left
   const text = (raw: string | number, x: number, yy: number, { size = 9, f = reg, color = INK, align = 'left' }: Opt = {}) => {
-    const t = String(raw).replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
+    const t = String(raw).replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
     const w = f.widthOfTextAtSize(t, size)
     let at = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x
     if (!RTL.test(t)) return page.drawText(t, { x: at, y: yy, size, font: f, color })
@@ -136,6 +166,21 @@ export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
   rows(d.top.map(([n, q]) => [n, iqd(q)]), cA)
   section('Lowest sellers', 100)
   rows(d.low.map(([n, q]) => [n, iqd(q)]), cA)
+
+  if (d.stock) {
+    const cS: Col[] = [[M + 4, false], [M + 258, true], [M + 352, true], [M + 446, true], [W - M - 4, true]]
+    const dur = (min: number) => (min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${Math.floor(min / 1440)} d${Math.floor((min % 1440) / 60) ? ` ${Math.floor((min % 1440) / 60)} h` : ''}`)
+    const at = (t: number) => new Date(t + 3 * 3600e3).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })
+    const lines = d.stock.flatMap((r) => r.spells.map(([off, on, min], i) => [i ? '' : r.item, i ? '' : `${r.times ? `${r.times} time${r.times > 1 ? 's' : ''}` : 'already out'}, ${dur(r.min)}`, off === null ? 'before this period' : at(off), on === null ? 'still out' : at(on), dur(min)]))
+    section('Out of stock', 90)
+    if (lines.length) {
+      text('Each time an item was switched out of stock, from the stock log, in Iraq time. Time out counts only the time inside this period.', M, y, { size: 7.8, color: MUTED })
+      y -= 14
+      head(['Item', 'Times, total out', 'Went off', 'Came back', 'Time out'], cS)
+      rows(lines.slice(0, 60), cS)
+      if (lines.length > 60) { text(`and ${lines.length - 60} more switches. The Stock log in the dashboard has them all.`, M, y, { size: 8.5, color: MUTED }); y -= 16 }
+    } else { text('No item was switched out of stock.', M, y, { size: 9 }); y -= 18 }
+  }
 
   section('Combos and offers')
   text(`Combos were ${d.combos.n} of ${d.sold} orders (${pct(d.combos.n, d.sold)}), ${iqd(d.combos.rev)} IQD, ${pct(d.combos.rev, d.revenue)} of revenue.`, M, y, { size: 9 })

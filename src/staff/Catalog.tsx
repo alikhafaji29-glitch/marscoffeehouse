@@ -80,7 +80,7 @@ function backAt(until: string, s: (k: SKey) => string) {
   return s('outBackAt').replace('{t}', d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
 }
 
-function Row({ item, onEdit, move, stockOnly }: { item: MenuItem; onEdit: () => void; move?: { up: boolean; down: boolean }; stockOnly?: boolean }) {
+function Row({ item, onEdit, move, canStock = true, canPrices = true, canEdit = true }: { item: MenuItem; onEdit: () => void; move?: { up: boolean; down: boolean }; canStock?: boolean; canPrices?: boolean; canEdit?: boolean }) {
   const { t } = useLang()
   const s = useS()
   const [asking, setAsking] = useState(false) // switched off: for how long?
@@ -94,7 +94,7 @@ function Row({ item, onEdit, move, stockOnly }: { item: MenuItem; onEdit: () => 
         <Thumb name={item.name} />
         <div className="sm-name"><b>{shown}</b><small>{s('notSoldHere')}</small></div>
         <span /><span />
-        <div className="sm-acts">{!stockOnly && <button type="button" className="d-icon-btn" onClick={onEdit} aria-label={`${s('edit')} ${shown}`}><I.edit /></button>}</div>
+        <div className="sm-acts">{canEdit && <button type="button" className="d-icon-btn" onClick={onEdit} aria-label={`${s('edit')} ${shown}`}><I.edit /></button>}</div>
       </li>
     )
   }
@@ -106,11 +106,11 @@ function Row({ item, onEdit, move, stockOnly }: { item: MenuItem; onEdit: () => 
       <Thumb name={item.name} />
       <div className="sm-name">
         <b>{shown}{item.badge &&<em className={'d-tag ' + item.badge}>{s(TAGS.find((x) => x.id === item.badge)!.key)}</em>}</b>
-        {item.soldOut && <label className="sm-hide"><input type="checkbox" checked={!!item.offMenu} onChange={(e) => setHideOut(item.name, e.target.checked)} /> {s('hideOut')}</label>}
-        {changed && !stockOnly && <small>{t('staffWas').replace('{p}', baseText)} · <button type="button" className="sm-reset" onClick={() => resetPrice(item.name)}>{t('staffReset')}</button></small>}
+        {item.soldOut && canStock && <label className="sm-hide"><input type="checkbox" checked={!!item.offMenu} onChange={(e) => setHideOut(item.name, e.target.checked)} /> {s('hideOut')}</label>}
+        {changed && canPrices && <small>{t('staffWas').replace('{p}', baseText)} · <button type="button" className="sm-reset" onClick={() => resetPrice(item.name)}>{t('staffReset')}</button></small>}
       </div>
       <div className={'sm-prices' + (changed ? ' changed' : '')}>
-        {stockOnly
+        {!canPrices
           ? <span dir="ltr">{Array.isArray(item.price) ? item.price.map(iqd).join(' / ') : iqd(item.price)}</span>
           : Array.isArray(item.price)
             ? item.price.map((_, i) => <PriceField key={i} item={item} i={i} label={`${label} ${item.sizes?.[i] ?? ''}`} />)
@@ -119,11 +119,11 @@ function Row({ item, onEdit, move, stockOnly }: { item: MenuItem; onEdit: () => 
       </div>
       <div className="sm-stock">
         <span>{item.soldOut ? t('staffOutOfStock') : t('staffInStock')}{until && <small className="out-back">{backAt(until, s)}</small>}</span>
-        <Switch on={!item.soldOut} onChange={(v) => (v ? setOut(item.name, false) : setAsking(true))} label={`${shown}: ${t('staffInStock')}`} />
+        {canStock && <Switch on={!item.soldOut} onChange={(v) => (v ? setOut(item.name, false) : setAsking(true))} label={`${shown}: ${t('staffInStock')}`} />}
         {asking && <OutChoice title={shown} onClose={() => setAsking(false)} onPick={(f) => { setOut(item.name, true, outUntilOf(f)); setAsking(false) }} />}
       </div>
       <div className="sm-acts">
-        {stockOnly ? null : <>
+        {!canEdit ? null : <>
         {move && <>
           <button type="button" className="d-icon-btn" disabled={!move.up} onClick={() => moveItem(item.name, -1)} aria-label={`${s('moveUp')}: ${shown}`} title={s('moveUp')}><I.chevron dir="up" /></button>
           <button type="button" className="d-icon-btn" disabled={!move.down} onClick={() => moveItem(item.name, 1)} aria-label={`${s('moveDown')}: ${shown}`} title={s('moveDown')}><I.chevron dir="down" /></button>
@@ -135,7 +135,7 @@ function Row({ item, onEdit, move, stockOnly }: { item: MenuItem; onEdit: () => 
   )
 }
 
-export function Category({ id, go, stockOnly = false }: { id: string; go: (page: string) => void; stockOnly?: boolean }) {
+export function Category({ id, go, canStock = true, canPrices = true, canEdit = true }: { id: string; go: (page: string) => void; canStock?: boolean; canPrices?: boolean; canEdit?: boolean }) {
   const { t, lang } = useLang()
   const s = useS()
   useMenuVersion()
@@ -165,7 +165,7 @@ export function Category({ id, go, stockOnly = false }: { id: string; go: (page:
       <div className="sm-tools">
         <input type="search" placeholder={t('staffMenuSearch')} aria-label={t('staffMenuSearch')} value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" className={'chip' + (onlyOut ? ' on' : '')} aria-pressed={onlyOut} onClick={() => setOnlyOut(!onlyOut)}>{t('staffOnlyOut').replace('{n}', String(outCount()))}</button>
-        {!stockOnly && <>
+        {canEdit && <>
         {id === 'all' && canReset && <button type="button" className={'chip ghost' + (sure ? ' warn' : '')} onClick={reset} onBlur={() => setSure(false)}>{sure ? t('staffResetSure') : t('staffResetAll')}</button>}
         {id !== 'all' && <button type="button" className="chip ghost" onClick={() => go('editcat:' + id)}>{s('rename')}</button>}
         {id !== 'all' && isAddedCat(id) && <button type="button" className={'chip ghost' + (delSure ? ' warn' : '')} onClick={delCat} onBlur={() => setDelSure(false)}>{delSure ? s('deleteSure') : s('deleteCategory')}</button>}
@@ -178,7 +178,7 @@ export function Category({ id, go, stockOnly = false }: { id: string; go: (page:
           {id === 'all' && (
             <h2>
               <button type="button" className="sm-cat-name" onClick={() => go('cat:' + c.id)}>{catLabel(c.id, lang)}</button>
-              {!filtered && !stockOnly && (() => {
+              {!filtered && canEdit && (() => {
                 const list = mine[catKind(c.id)]
                 const at = list.indexOf(c.id)
                 return (
@@ -195,7 +195,7 @@ export function Category({ id, go, stockOnly = false }: { id: string; go: (page:
             // the order can be changed on a category's own page, with the whole list in view
             const sold = c.items.filter((x) => !notSold(x))
             const at = sold.indexOf(it)
-            return <Row key={it.name} item={it} stockOnly={stockOnly} onEdit={() => go('item:' + it.name)} move={id !== 'all' && !filtered && at >= 0 && sold.length > 1 ? { up: at > 0, down: at < sold.length - 1 } : undefined} />
+            return <Row key={it.name} item={it} canStock={canStock} canPrices={canPrices} canEdit={canEdit} onEdit={() => go('item:' + it.name)} move={id !== 'all' && !filtered && at >= 0 && sold.length > 1 ? { up: at > 0, down: at < sold.length - 1 } : undefined} />
           })}</ul>
         </section>
       )) : <p className="staff-empty">{filtered ? t('staffNoMatch') : s('emptyCat')}</p>}

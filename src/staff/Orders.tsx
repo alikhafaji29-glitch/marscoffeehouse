@@ -13,6 +13,7 @@ import { IconCheck, IconPin } from '../components/Icons'
 import { mapsLink } from '../components/ShareLocation'
 import { applyPreviousPin, askLocation, cancelOrder, mergeOrders, moveOrder, previousPins, readDay, replenishOrder, searchOrders, sendWhatsApp, setCourier, setDiscount } from './remote'
 import type { PrevPin } from './remote'
+import { useCan } from './rights'
 import { sIn, useS } from './strings'
 import type { SKey } from './strings'
 import { ALL_ITEMS } from '../menu'
@@ -455,6 +456,7 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
     setMerging('')
     if (why) setMergeError(why)
   }
+  const can = useCan() // cancel, discount and gift follow the role's rights (owner, 2026-12-13)
   // cancelling: a reason is required, a ready-made one or the staff's own words
   const [asking, setAsking] = useState(false)
   const [why, setWhy] = useState('')
@@ -550,13 +552,13 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
         {o.offer?.fee ? <> · {s('inclFee', { n: iqd(o.offer.fee) })}</> : null}
         {o.serviceFee ? <> · {s('inclFee', { n: iqd(o.serviceFee) })}</> : null}
       </p>
-      {!o.replenish && !cancelled && ['received', 'preparing', 'done'].includes(o.status ?? 'received') && <DiscountBox o={o} />}
+      {!o.replenish && !cancelled && ['received', 'preparing', 'done'].includes(o.status ?? 'received') && can('discount') && <DiscountBox o={o} />}
       <div className="staff-acts" role="group">
         <button type="button" className="staff-print" onClick={() => printReceipt(o, receipt(o))}><PrintIcon />{s('printReceipt')}</button>
         {o.fulfil === 'delivery' && !cancelled && isActive(o) && <SendToDriver o={o} />}
       </div>
       {o.fulfil === 'delivery' && !cancelled && <CourierPick o={o} />}
-      {!o.replenish && <ReplenishBox o={o} />}
+      {!o.replenish && can('gift') && <ReplenishBox o={o} />}
       {cancelled && <p className="staff-cancel-reason"><b>{t('cancelReason')}:</b> {reasonText(o.cancelReason, t)}</p>}
       {!cancelled && <ol className="staff-steps" aria-label={t('trackOrder')}>
         {stages.map((st, i) => (
@@ -573,7 +575,7 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
           {t('markAs').replace('{stage}', t(STAGE_LABEL[next]))}
         </button>
       )}
-      {isActive(o) && !asking && <button type="button" className="staff-cancel" onClick={() => setAsking(true)}>{s('cancelOrder')}</button>}
+      {isActive(o) && !asking && can('cancel') && <button type="button" className="staff-cancel" onClick={() => setAsking(true)}>{s('cancelOrder')}</button>}
       {isActive(o) && asking && (
         <div className="staff-cancel-box" role="group" aria-label={s('cancelOrder')}>
           <p>{s('cancelWhy')}</p>

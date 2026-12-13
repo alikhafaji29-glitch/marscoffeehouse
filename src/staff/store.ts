@@ -68,7 +68,7 @@ export type SlideSet = { phone?: SlideMedia; wide?: SlideMedia }
 /** the site's sentences staff may reword (their keys in i18n.tsx); a language left empty keeps the site's own words */
 export const SITE_TEXTS = ['greatDay', 'xmasFreeDelivery', 'xmasShift', 'giftSocks'] as const
 export type SiteText = (typeof SITE_TEXTS)[number]
-export interface Settings { reach: 'dashboard' | 'whatsapp'; whatsapp: string; delivery: boolean; pickup: boolean; lead?: number; cotd?: Cotd; events?: EventX[]; drivers?: Driver[]; paused?: boolean; pauseMsg?: L3; flavours?: FlavourDef[]; phone?: string; shops?: Shop[]; fees?: Partial<FeeSet>; xmas?: Partial<XmasSet>; home?: Partial<HomeSet>; shopItems?: string[]; slides?: Partial<Record<SlideId, SlideSet>>; texts?: Partial<Record<SiteText, L3>> } // phone: the number customers call (owner, 2026-10-27; in the location-request WhatsApp message; also gets the 10-minute waiting-order alert, server: order-alert) // paused: no new orders, pauseMsg: the apology customers see (owner, 2026-10-26) // lead: minutes before a timed order's time that it moves from Later to Active (LEAD_MIN when missing)
+export interface Settings { reach: 'dashboard' | 'whatsapp'; whatsapp: string; delivery: boolean; pickup: boolean; lead?: number; cotd?: Cotd; events?: EventX[]; drivers?: Driver[]; paused?: boolean; pauseMsg?: L3; flavours?: FlavourDef[]; phone?: string; shops?: Shop[]; fees?: Partial<FeeSet>; xmas?: Partial<XmasSet>; home?: Partial<HomeSet>; shopItems?: string[]; slides?: Partial<Record<SlideId, SlideSet>>; texts?: Partial<Record<SiteText, L3>>; roles?: Partial<Record<StaffRole, Partial<Record<Right, boolean>>>> } // phone: the number customers call (owner, 2026-10-27; in the location-request WhatsApp message; also gets the 10-minute waiting-order alert, server: order-alert) // paused: no new orders, pauseMsg: the apology customers see (owner, 2026-10-26) // lead: minutes before a timed order's time that it moves from Later to Active (LEAD_MIN when missing)
 /** title / eyebrow: the Home section's heading and the small line above it (empty = the site's own words);
  *  photos: an item's own card picture on Home (its path in the `menu` bucket; the demo build keeps the picture itself) */
 // poster: staff's poster for the event's Home section (its path in the `menu` bucket); noPoster: the section opens with its items
@@ -285,6 +285,19 @@ export function xmasHours(b?: BranchId): [{ h: number; m: number }, { h: number;
   const x = xmasFor(b), a = hm(x.start), z = hm(x.end)
   return [a, z.h * 60 + z.m <= a.h * 60 + a.m ? { h: 24, m: 0 } : z]
 }
+/* What a barista and a supervisor may do besides the orders (owner, 2026-12-13: "add controls for manager to control
+ * roles for supervisor and barista"; chosen: what each role can do, set by each branch's manager). Three rights, per
+ * branch and role, kept in the branch's settings; the database reads the same settings and keeps the same limits
+ * (supabase/migrations/20261213000200_role_rights.sql). A manager always has them all. */
+export type StaffRole = 'barista' | 'supervisor'
+export type Right = 'stock' | 'prices' | 'menu' | 'events' | 'offers' | 'website' | 'tools' | 'analytics' | 'reports' | 'logs' | 'cancel' | 'discount' | 'gift'
+// in the order the Roles card lists them (owner, 2026-12-13: "add more control to what they can access")
+export const RIGHTS: Right[] = ['cancel', 'discount', 'gift', 'stock', 'prices', 'menu', 'events', 'offers', 'website', 'tools', 'analytics', 'reports', 'logs']
+export const STAFF_ROLES: StaffRole[] = ['supervisor', 'barista']
+// not set = as before the switches existed: stock, events and offers for a supervisor only; the three order actions
+// for both roles (every role could); the rest for the manager alone. The database has the same defaults.
+const rightDefault = (role: StaffRole, right: Right) => (right === 'stock' || right === 'events' || right === 'offers' ? role === 'supervisor' : right === 'cancel' || right === 'discount' || right === 'gift')
+export const roleCan = (b: BranchId, role: StaffRole, right: Right): boolean => settingsFor(b).roles?.[role]?.[right] ?? rightDefault(role, right)
 export const HOME_SECS: HomeSec[] = ['events', 'shop', 'cotd', 'build']
 /** Home's sections in the branch's order (one the saved order does not name goes last), and the ones switched off */
 export function homeFor(b: BranchId = state.customerBranch): HomeSet {
