@@ -20,7 +20,7 @@ import type { Customer } from './smart'
  */
 export interface Remote {
   ready: boolean // the first check of who is signed in has finished
-  staff: { branch: string | null; name: string; email: string; role: 'barista' | 'manager' } | null // barista: the orders only (owner, 2026-10-22)
+  staff: { branch: string | null; name: string; email: string; role: 'barista' | 'manager' | 'supervisor' } | null // barista: the orders only (owner, 2026-10-22); supervisor: orders, stock, events and offers (owner, 2026-12-13)
   orders: Order[]
   feedback: Feedback[] // the branch's customer feedback, newest first (owner, 2026-10-22)
   survey: SurveyAnswer[] // the lentil soup survey's answers, newest first (owner, 2026-12-10)
@@ -104,7 +104,7 @@ async function enter(sb: SupabaseClient): Promise<'ok' | 'notstaff' | 'error'> {
   const { data, error } = await sb.from('staff').select('branch,name,role').eq('user_id', user.id).maybeSingle()
   if (error) { console.warn('[backend] could not check staff:', error.message); set({ ready: true, staff: null }); return 'error' }
   if (!data) { set({ ready: true, staff: null }); return 'notstaff' }
-  const role = data.role === 'barista' ? 'barista' : 'manager'
+  const role = data.role === 'barista' ? 'barista' : data.role === 'supervisor' ? 'supervisor' : 'manager'
   set({ ready: true, staff: { branch: data.branch, name: data.name ?? '', email: user.email ?? '', role } })
   if (role === 'manager') void seedConfig(data.branch) // the first manager sign-in puts this device's branch settings and offers in the database
   await load(sb)
