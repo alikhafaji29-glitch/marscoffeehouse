@@ -13,7 +13,7 @@ import { L3Fields } from './Events'
 
 /* Tools, after the live panel's order settings: how a finished order reaches the staff, and which of Delivery /
  * Pickup the customer is offered at checkout. Per branch; saved as soon as it is changed. */
-export function Tools() {
+export function Tools({ roles = true }: { roles?: boolean }) {
   const s = useS()
   const data = useStaff()
   const set = settingsFor(data.branch)
@@ -21,7 +21,7 @@ export function Tools() {
   return (
     <div className="d-narrow">
       <p className="d-lead">{s('toolsLead', { branch: branchName(data.branch) })}</p>
-      <RolesCard />
+      {roles && <RolesCard />}
       {/* stop taking orders for a while, with an apology (owner, 2026-10-26); the database refuses new orders too */}
       <Card title={s('pauseTitle')} sub={s('pauseSub')} className={set.paused ? 'd-paused' : ''}>
         <div className="d-switch-row">
@@ -205,7 +205,12 @@ function Shops() {
 /* What the branch's baristas and supervisors may do besides the orders (owner, 2026-12-13). Saved as it is switched;
  * a dashboard that is open follows within a minute, and the database refuses what is switched off. */
 const ROLE_NAME: Record<StaffRole, SKey> = { supervisor: 'roleSupervisor', barista: 'roleBarista' }
-const RIGHT_TEXT: Record<Right, [SKey, SKey]> = { stock: ['rightStock', 'rightStockSub'], events: ['rightEvents', 'rightEventsSub'], offers: ['rightOffers', 'rightOffersSub'] }
+const RIGHT_TEXT: Record<Right, [SKey, SKey]> = {
+  cancel: ['rightCancel', 'rightCancelSub'], discount: ['rightDiscount', 'rightDiscountSub'], gift: ['rightGift', 'rightGiftSub'],
+  stock: ['rightStock', 'rightStockSub'], prices: ['rightPrices', 'rightPricesSub'], menu: ['rightMenu', 'rightMenuSub'],
+  events: ['rightEvents', 'rightEventsSub'], offers: ['rightOffers', 'rightOffersSub'], website: ['rightWebsite', 'rightWebsiteSub'], tools: ['rightTools', 'rightToolsSub'],
+  analytics: ['rightAnalytics', 'rightAnalyticsSub'], reports: ['rightReports', 'rightReportsSub'], logs: ['rightLogs', 'rightLogsSub'],
+}
 function RolesCard() {
   const s = useS()
   const data = useStaff()

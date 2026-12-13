@@ -290,11 +290,14 @@ export function xmasHours(b?: BranchId): [{ h: number; m: number }, { h: number;
  * branch and role, kept in the branch's settings; the database reads the same settings and keeps the same limits
  * (supabase/migrations/20261213000200_role_rights.sql). A manager always has them all. */
 export type StaffRole = 'barista' | 'supervisor'
-export type Right = 'stock' | 'events' | 'offers'
-export const RIGHTS: Right[] = ['stock', 'events', 'offers']
+export type Right = 'stock' | 'prices' | 'menu' | 'events' | 'offers' | 'website' | 'tools' | 'analytics' | 'reports' | 'logs' | 'cancel' | 'discount' | 'gift'
+// in the order the Roles card lists them (owner, 2026-12-13: "add more control to what they can access")
+export const RIGHTS: Right[] = ['cancel', 'discount', 'gift', 'stock', 'prices', 'menu', 'events', 'offers', 'website', 'tools', 'analytics', 'reports', 'logs']
 export const STAFF_ROLES: StaffRole[] = ['supervisor', 'barista']
-const RIGHT_DEFAULT: Record<StaffRole, boolean> = { barista: false, supervisor: true } // as before the switches existed
-export const roleCan = (b: BranchId, role: StaffRole, right: Right): boolean => settingsFor(b).roles?.[role]?.[right] ?? RIGHT_DEFAULT[role]
+// not set = as before the switches existed: stock, events and offers for a supervisor only; the three order actions
+// for both roles (every role could); the rest for the manager alone. The database has the same defaults.
+const rightDefault = (role: StaffRole, right: Right) => (right === 'stock' || right === 'events' || right === 'offers' ? role === 'supervisor' : right === 'cancel' || right === 'discount' || right === 'gift')
+export const roleCan = (b: BranchId, role: StaffRole, right: Right): boolean => settingsFor(b).roles?.[role]?.[right] ?? rightDefault(role, right)
 export const HOME_SECS: HomeSec[] = ['events', 'shop', 'cotd', 'build']
 /** Home's sections in the branch's order (one the saved order does not name goes last), and the ones switched off */
 export function homeFor(b: BranchId = state.customerBranch): HomeSet {

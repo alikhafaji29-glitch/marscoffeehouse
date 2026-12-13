@@ -12,27 +12,36 @@ export type Figures = {
   cancel: { n: number; lost: number }; reasons: [string, number][]; gifts: number; disc: { n: number; amt: number }
   companies: [string, number, number, number][]; customers: { all: number; twice: number }
   wait: number | null; prep: number | null; over10: number; timed: number; compare: Compare
-  stock?: [string, number, number][] | null // weekly: items switched out of stock (item, times, minutes out); null = not in this report
+  stock?: StockRow[] | null // weekly: items switched out of stock; null = not in this report
 }
+// one item's time out of stock in the period. A spell: went off at (null = before the period), came back at (null = still out), minutes out inside the period
+export type StockRow = { item: string; times: number; min: number; spells: [number | null, number | null, number][] }
 
 /** Items switched out of stock in the period, from the stock log (owner, 2026-12-13: "add the items switched out of stock
- *  in the weekly report"): [item, times switched off in the period, minutes out of stock inside the period], longest first.
+ *  in the weekly report", then "add how many times and date and time"): per item, how many times it was switched off in
+ *  the period, the minutes out inside the period, and each spell with its times; longest out first.
  *  `from` / `end` are Iraq days as UTC numbers, as in index.ts. An item that was already out when the period began counts
  *  from the period's start; one still out counts up to now. The log began on 12 Dec 2026: nothing is known before it. */
 // deno-lint-ignore no-explicit-any
-export async function stockOut(db: { from: (t: string) => any }, branch: string, from: number, end: number, now = Date.now()): Promise<[string, number, number][]> {
+export async function stockOut(db: { from: (t: string) => any }, branch: string, from: number, end: number, now = Date.now()): Promise<StockRow[]> {
   const IRAQ = 3 * 3600e3
   const a = from - IRAQ, z = end - IRAQ, b = Math.min(z, now)
   const { data } = await db.from('stock_log').select('item,went,at').eq('branch', branch).gte('at', new Date(a - 35 * 86400e3).toISOString()).lt('at', new Date(z).toISOString()).order('at').limit(5000)
-  const m = new Map<string, { off: number | null; times: number; ms: number }>()
+  type S = { off: number | null; row: StockRow }
+  const m = new Map<string, S>()
+  const close = (s: S, on: number | null) => {
+    const start = Math.max(s.off!, a), stop = on ?? b
+    if (stop > start) { const min = Math.round((stop - start) / 60000); s.row.min += min; s.row.spells.push([s.off! >= a ? s.off : null, on, min]) }
+    s.off = null
+  }
   for (const r of (data ?? []) as { item: string; went: string; at: string }[]) {
-    const t = Date.parse(r.at), s = m.get(r.item) ?? { off: null, times: 0, ms: 0 }
-    if (r.went === 'off') { if (s.off === null) s.off = t; if (t >= a) s.times++ }
-    else if (s.off !== null) { if (t > a) s.ms += t - Math.max(s.off, a); s.off = null }
+    const t = Date.parse(r.at), s: S = m.get(r.item) ?? { off: null, row: { item: r.item, times: 0, min: 0, spells: [] } }
+    if (r.went === 'off') { if (s.off === null) s.off = t; if (t >= a) s.row.times++ }
+    else if (s.off !== null) { if (t > a) close(s, t); else s.off = null }
     m.set(r.item, s)
   }
-  for (const s of m.values()) if (s.off !== null && b > Math.max(s.off, a)) s.ms += b - Math.max(s.off, a)
-  return [...m].filter(([, s]) => s.times > 0 || s.ms > 0).map(([n, s]): [string, number, number] => [n, s.times, Math.round(s.ms / 60000)]).sort((x, y) => y[2] - x[2] || y[1] - x[1])
+  for (const s of m.values()) if (s.off !== null) close(s, null)
+  return [...m.values()].map((s) => s.row).filter((r) => r.spells.length).sort((x, y) => y.min - x.min || y.times - x.times)
 }
 
 const iqd = (n: number) => Math.round(n).toLocaleString('en-US')
@@ -159,15 +168,17 @@ export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
   rows(d.low.map(([n, q]) => [n, iqd(q)]), cA)
 
   if (d.stock) {
-    const cS: Col[] = [[M + 4, false], [M + 330, true], [W - M - 4, true]]
-    const dur = (min: number) => (min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${Math.floor(min / 1440)} d ${Math.floor((min % 1440) / 60)} h`)
+    const cS: Col[] = [[M + 4, false], [M + 258, true], [M + 352, true], [M + 446, true], [W - M - 4, true]]
+    const dur = (min: number) => (min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${Math.floor(min / 1440)} d${Math.floor((min % 1440) / 60) ? ` ${Math.floor((min % 1440) / 60)} h` : ''}`)
+    const at = (t: number) => new Date(t + 3 * 3600e3).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })
+    const lines = d.stock.flatMap((r) => r.spells.map(([off, on, min], i) => [i ? '' : r.item, i ? '' : `${r.times ? `${r.times} time${r.times > 1 ? 's' : ''}` : 'already out'}, ${dur(r.min)}`, off === null ? 'before this period' : at(off), on === null ? 'still out' : at(on), dur(min)]))
     section('Out of stock', 90)
-    if (d.stock.length) {
-      text('Items staff switched out of stock, from the stock log. Time out counts only the time inside this period.', M, y, { size: 7.8, color: MUTED })
+    if (lines.length) {
+      text('Each time an item was switched out of stock, from the stock log, in Iraq time. Time out counts only the time inside this period.', M, y, { size: 7.8, color: MUTED })
       y -= 14
-      head(['Item', 'Switched off', 'Time out of stock'], cS)
-      rows(d.stock.slice(0, 30).map(([n, t, min]) => [n, t ? `${t} time${t > 1 ? 's' : ''}` : 'before this period', dur(min)]), cS)
-      if (d.stock.length > 30) { text(`and ${d.stock.length - 30} more items.`, M, y, { size: 8.5, color: MUTED }); y -= 16 }
+      head(['Item', 'Times, total out', 'Went off', 'Came back', 'Time out'], cS)
+      rows(lines.slice(0, 60), cS)
+      if (lines.length > 60) { text(`and ${lines.length - 60} more switches. The Stock log in the dashboard has them all.`, M, y, { size: 8.5, color: MUTED }); y -= 16 }
     } else { text('No item was switched out of stock.', M, y, { size: 9 }); y -= 18 }
   }
 
