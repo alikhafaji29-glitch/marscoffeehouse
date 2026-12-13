@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { branchName, settingsFor, update, useStaff } from './store'
-import type { CourierShare, Driver, Settings, Shop } from './store'
+import { RIGHTS, STAFF_ROLES, branchName, roleCan, settingsFor, update, useStaff } from './store'
+import type { CourierShare, Driver, Right, Settings, Shop, StaffRole } from './store'
+import type { SKey } from './strings'
 import { parsePlace } from './routes'
 import { useLang } from '../i18n'
 import type { Lang } from '../i18n'
@@ -20,6 +21,7 @@ export function Tools() {
   return (
     <div className="d-narrow">
       <p className="d-lead">{s('toolsLead', { branch: branchName(data.branch) })}</p>
+      <RolesCard />
       {/* stop taking orders for a while, with an apology (owner, 2026-10-26); the database refuses new orders too */}
       <Card title={s('pauseTitle')} sub={s('pauseSub')} className={set.paused ? 'd-paused' : ''}>
         <div className="d-switch-row">
@@ -196,6 +198,39 @@ function Shops() {
       })}
       {!shops.length && <p className="d-hint">{s('shopsNone')}</p>}
       <button type="button" className="d-btn" onClick={() => save([...shops, { name: branchName(data.branch), lat: 0, lng: 0 }])}><I.plus />{s('shopAdd')}</button>
+    </Card>
+  )
+}
+
+/* What the branch's baristas and supervisors may do besides the orders (owner, 2026-12-13). Saved as it is switched;
+ * a dashboard that is open follows within a minute, and the database refuses what is switched off. */
+const ROLE_NAME: Record<StaffRole, SKey> = { supervisor: 'roleSupervisor', barista: 'roleBarista' }
+const RIGHT_TEXT: Record<Right, [SKey, SKey]> = { stock: ['rightStock', 'rightStockSub'], events: ['rightEvents', 'rightEventsSub'], offers: ['rightOffers', 'rightOffersSub'] }
+function RolesCard() {
+  const s = useS()
+  const data = useStaff()
+  const b = data.branch
+  const setRight = (role: StaffRole, right: Right, on: boolean) => update((st) => {
+    const set = settingsFor(st.branch)
+    return { settings: { ...st.settings, [st.branch]: { ...set, roles: { ...set.roles, [role]: { ...set.roles?.[role], [right]: on } } } } }
+  })
+  return (
+    <Card title={s('rolesTitle')} sub={s('rolesSub', { branch: branchName(b) })}>
+      {STAFF_ROLES.map((role) => (
+        <div key={role} className="d-roles">
+          <h3>{s(ROLE_NAME[role])}</h3>
+          <ol className="d-site-secs">
+            <li className="fixed"><div><b>{s('rightOrders')}</b><small>{s('rightOrdersSub')}</small></div><span className="d-hint">{s('rightAlways')}</span></li>
+            {RIGHTS.map((r) => (
+              <li key={r} className={roleCan(b, role, r) ? '' : 'off'}>
+                <div><b>{s(RIGHT_TEXT[r][0])}</b><small>{s(RIGHT_TEXT[r][1])}</small></div>
+                <Switch on={roleCan(b, role, r)} onChange={(v) => setRight(role, r, v)} label={`${s(ROLE_NAME[role])}: ${s(RIGHT_TEXT[r][0])}`} />
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+      <p className="d-hint">{s('rolesHint')}</p>
     </Card>
   )
 }

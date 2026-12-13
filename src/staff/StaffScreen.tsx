@@ -28,8 +28,8 @@ import { Flavours } from './Flavours'
 import { Warehouse } from './Warehouse'
 import { backendOn } from '../backend'
 import { staffSignIn, staffSignOut, useRemote, wakeRemote } from './remote'
-import { BRANCHES, branchName, settingsFor, update, useStaff } from './store'
-import type { BranchId } from './store'
+import { BRANCHES, branchName, roleCan, settingsFor, update, useStaff } from './store'
+import type { BranchId, Right } from './store'
 import { useS } from './strings'
 import type { SKey } from './strings'
 import { I } from './ui'
@@ -82,12 +82,14 @@ export function StaffScreen() {
   const owner = backendOn ? !!remote.staff && remote.staff.branch === null : true
   useEffect(() => { if (fixedBranch && fixedBranch !== data.branch) update(() => ({ branch: fixedBranch as BranchId })) }, [fixedBranch, data.branch])
   // a barista's sign-in has the Dashboard and the Orders only; a manager (and the owner) everything (owner, 2026-10-22)
-  const barista = backendOn && remote.staff?.role === 'barista'
-  // a supervisor (owner, 2026-12-13): the orders, the menu to switch stock only, the stock log, Events and Offers;
-  // the database keeps the same limits (supabase/migrations/20261213000100_supervisor_role.sql)
-  const supervisor = backendOn && remote.staff?.role === 'supervisor'
-  const SUPERVISOR_PAGES = ['dashboard', 'orders', 'events', 'offers', 'stocklog']
-  const BARISTA_PAGES = ['dashboard', 'orders']
+  // A barista or a supervisor (owner, 2026-12-13) has the Dashboard and the Orders, plus what the branch's manager
+  // switched on for the role: the menu to switch stock only (with the stock log), Events, Offers. The database keeps
+  // the same limits (supabase/migrations/20261213000100_supervisor_role.sql, 20261213000200_role_rights.sql).
+  const limitedRole = backendOn && remote.staff && remote.staff.role !== 'manager' ? remote.staff.role : null
+  const barista = !!limitedRole // "barista" below: anyone who is not a manager
+  const can = (r: Right) => !!limitedRole && roleCan(data.branch, limitedRole, r)
+  const supervisor = can('stock') // the menu, to switch stock only
+  const LIMITED_PAGES = ['dashboard', 'orders', ...(can('events') ? ['events'] : []), ...(can('offers') ? ['offers'] : []), ...(can('stock') ? ['stocklog'] : [])]
   const [page, setPage] = useState(() => read('mars-staff-page', 'dashboard'))
   const [mini, setMini] = useState(false) // the side menu folded to its icons (desktop)
   const [drawer, setDrawer] = useState(false) // the side menu slid in (phones)
@@ -203,7 +205,7 @@ export function StaffScreen() {
     )
   }
 
-  const kind = barista && !BARISTA_PAGES.includes(page) ? 'orders' : supervisor && !SUPERVISOR_PAGES.includes(page) && !page.startsWith('cat:') ? 'orders' : page.startsWith('cat:') ? 'cat' : page.startsWith('item:') ? 'item' : page.startsWith('new:') ? 'new' : page.startsWith('newcat:') ? 'newcat' : page.startsWith('editcat:') ? 'editcat' : page
+  const kind = barista && !LIMITED_PAGES.includes(page) && !(supervisor && page.startsWith('cat:')) ? 'orders' : page.startsWith('cat:') ? 'cat' : page.startsWith('item:') ? 'item' : page.startsWith('new:') ? 'new' : page.startsWith('newcat:') ? 'newcat' : page.startsWith('editcat:') ? 'editcat' : page
   const DRINK_CATS = branchCats('drink')
   const FOOD_CATS = branchCats('food')
   const asked = page.slice(page.indexOf(':') + 1)
@@ -218,7 +220,7 @@ export function StaffScreen() {
       {id === 'all' && <I.dashboard />}<span>{catName(id)}</span>
     </button>
   )
-  const addCat = (k: 'drink' | 'food') => supervisor ? null : (
+  const addCat = (k: 'drink' | 'food') => barista ? null : (
     <button type="button" className={'d-nav-sub add' + (page === 'newcat:' + k ? ' on' : '')} onClick={() => go('newcat:' + k)} title={s('addCategory')}>
       <I.plus /><span>{s('addCategory')}</span>
     </button>
@@ -239,12 +241,12 @@ export function StaffScreen() {
           </select>
         </label>
         <nav className="d-nav">
-          {MAIN.filter((m) => (!barista || BARISTA_PAGES.includes(m.id)) && (!supervisor || SUPERVISOR_PAGES.includes(m.id))).map((m) => (
+          {MAIN.filter((m) => !barista || LIMITED_PAGES.includes(m.id)).map((m) => (
             <button key={m.id} type="button" className={kind === m.id ? 'on' : ''} aria-current={kind === m.id ? 'page' : undefined} onClick={() => go(m.id)} title={s(m.key)}>
               <m.icon /><span>{s(m.key)}</span>{m.id === 'orders' && active > 0 && <b className="d-count">{active}</b>}
             </button>
           ))}
-          {!barista && <>
+          {(!barista || supervisor) && <>
           <hr />
           <button type="button" className={DRINK_CATS.includes(catId) || catId === 'all' ? 'near' : ''} aria-expanded={openDrinks} onClick={() => (mini ? go('cat:all') : setOpenDrinks(!openDrinks))} title={s('navDrinks')}>
             <I.drinks /><span>{s('navDrinks')}</span><I.chevron dir={openDrinks ? 'up' : 'down'} />
@@ -260,7 +262,7 @@ export function StaffScreen() {
               <I.store /><span>{s('navBranches')}</span>
             </button>
           )}
-          {!supervisor && <>
+          {!barista && <>
           <button type="button" className={kind === 'flavours' ? 'on' : ''} aria-current={kind === 'flavours' ? 'page' : undefined} onClick={() => go('flavours')} title={s('navFlavours')}>
             <I.drinks /><span>{s('navFlavours')}</span>
           </button>
@@ -271,7 +273,7 @@ export function StaffScreen() {
           <button type="button" className={kind === 'stocklog' ? 'on' : ''} aria-current={kind === 'stocklog' ? 'page' : undefined} onClick={() => go('stocklog')} title={s('navStockLog')}>
             <I.warehouse /><span>{s('navStockLog')}</span>
           </button>
-          {!supervisor && (
+          {!barista && (
           <button type="button" className={kind === 'walog' ? 'on' : ''} aria-current={kind === 'walog' ? 'page' : undefined} onClick={() => go('walog')} title={s('navWaLog')}>
             <I.whatsapp /><span>{s('navWaLog')}</span>
           </button>
@@ -303,7 +305,7 @@ export function StaffScreen() {
             {backendOn && remote.error && <p className="d-error" role="alert">{s(remote.error === 'move' ? 'moveFailed' : 'staffConnErr')}</p>}
           </div>
         </header>
-        {settingsFor(data.branch).paused && kind !== 'tools' && <p className="d-paused-banner" role="status">{supervisor ? s('pausedBanner') : <button type="button" className="link-btn" onClick={() => go('tools')}>{s('pausedBanner')}</button>}</p>}
+        {settingsFor(data.branch).paused && kind !== 'tools' && <p className="d-paused-banner" role="status">{barista ? s('pausedBanner') : <button type="button" className="link-btn" onClick={() => go('tools')}>{s('pausedBanner')}</button>}</p>}
         {kind === 'orders' ? <Orders orders={orders} live={backendOn} />
           : kind === 'analytics' ? <Analytics orders={orders} key={data.branch} />
           : kind === 'smart' ? <SmartReport orders={all} owner={owner} key={data.branch} />
@@ -318,7 +320,7 @@ export function StaffScreen() {
                   : kind === 'stocklog' ? <StockLog key={data.branch} />
                   : kind === 'flavours' ? <Flavours key={data.branch} />
                     : kind === 'branches' && owner ? <Branches />
-                    : kind === 'cat' ? <Category id={arg} go={go} key={arg} stockOnly={supervisor} />
+                    : kind === 'cat' ? <Category id={arg} go={go} key={arg} stockOnly={barista} />
                       : kind === 'item' ? <ItemEditor name={arg} go={go} key={arg + data.branch} />
                         : kind === 'new' ? <NewItem cat={arg} go={go} key={arg + data.branch} />
                           : kind === 'newcat' ? <NewCategory kind={arg === 'food' ? 'food' : 'drink'} go={go} key={arg} />
