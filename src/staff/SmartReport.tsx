@@ -7,14 +7,14 @@ import { catLabel } from '../components/MenuSection'
 import { MENU } from '../menu'
 import { nameOf, useMenuVersion } from '../menuAdmin'
 import { useNow } from '../orders'
-import { customerReport } from './remote'
-import { NO_FILTERS, PERIODS, applyFilters, customersFromOrders, daysAgo, num, smartCsv, sortRows } from './smart'
+import { customerOrders, customerReport } from './remote'
+import { NO_FILTERS, PERIODS, applyFilters, customerItems, customersFromOrders, daysAgo, num, smartCsv, sortRows } from './smart'
 import type { Customer, Filters, Period, SortKey } from './smart'
 import { startOf } from './stats'
 import { branchName, useStaff } from './store'
 import { useS } from './strings'
 import type { SKey } from './strings'
-import { Card, Field, I, Stat } from './ui'
+import { Card, Field, I, Modal, Stat } from './ui'
 
 const DAY = 86400000
 const SHOWN = 300 // rows on the screen; the export always has them all
@@ -50,6 +50,7 @@ export function SmartReport({ orders, owner }: { orders: Order[]; owner: boolean
   const [all, setAll] = useState(false)
   const [copied, setCopied] = useState(false)
   const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }))
+  const [seeing, setSeeing] = useState<Customer | null>(null) // whose items are in the small window
 
   const start = period === 'all' ? 0 : period === 'custom' ? from : today - (Number(period) - 1) * DAY
   const end = period === 'custom' ? to + DAY : today + DAY
@@ -216,7 +217,10 @@ export function SmartReport({ orders, owner }: { orders: Order[]; owner: boolean
                             <td dir="ltr">{day(c.firstAt)}</td>
                             <td dir="ltr">{day(c.lastAt)}</td>
                             <td className="end" dir="ltr">{c.lastAt === undefined ? '-' : daysAgo(c.lastAt, now)}</td>
-                            <td>{c.fav ? nameOf(c.fav, lang) : '-'}</td>
+                            <td className="sr-fav">
+                              <span>{c.fav ? nameOf(c.fav, lang) : '-'}</span>
+                              <button type="button" className="sr-items-btn" onClick={() => setSeeing(c)} aria-label={`${s('srItBtn')}: ${c.name || c.phone}`}>{s('srItBtn')}</button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -228,6 +232,46 @@ export function SmartReport({ orders, owner }: { orders: Order[]; owner: boolean
               <p className="d-hint">{s('srNote')}</p>
             </>
           )}
+      {seeing && <ItemsWindow c={seeing} scope={scope} local={orders} now={now} onClose={() => setSeeing(null)} />}
     </>
+  )
+}
+
+/* What one customer ordered, added up (owner, 2026-12-13: "a button that shows what they ordered in total in a small
+ * window, like caesar sandwich x5, and a filter above: all time, last 30 days, last 7 days"). Their orders are read once
+ * when the window opens; the three periods are counted from them here. Cancelled orders and free gifts are left out. */
+const IT_PERIODS: [number, SKey][] = [[0, 'srItAll'], [30, 'srIt30'], [7, 'srIt7']]
+function ItemsWindow({ c, scope, local, now, onClose }: { c: Customer; scope: string | null; local: Order[]; now: number; onClose: () => void }) {
+  const { lang } = useLang()
+  const s = useS()
+  const [days, setDays] = useState(0)
+  const [orders, setOrders] = useState<Order[] | null>(backendOn ? null : local)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!backendOn) return
+    let stop = false
+    void customerOrders(scope, c.phone).then((r) => { if (stop) return; if (r) setOrders(r); else setFailed(true) })
+    return () => { stop = true }
+  }, [c.phone, scope])
+  const got = useMemo(() => (orders ? customerItems(orders, c.phone, days ? startOf(now) - (days - 1) * DAY : 0, now) : null), [orders, c.phone, days, now])
+  return (
+    <Modal title={c.name || c.phone} onClose={onClose} footer={<button type="button" className="d-btn text" onClick={onClose}>{s('srItClose')}</button>}>
+      <div className="sr-items-box">
+      <div className="staff-filter sr-items-filter" role="group" aria-label={s('srItPeriod')}>
+        {IT_PERIODS.map(([d, k]) => <button key={d} type="button" className={'staff-filter-chip' + (days === d ? ' on' : '')} aria-pressed={days === d} onClick={() => setDays(d)}>{s(k)}</button>)}
+      </div>
+      {failed ? <p className="d-error" role="alert">{s('srItFailed')}</p>
+        : !got ? <p className="d-hint">{s('srItLoading')}</p>
+          : !got.items.length ? <p className="d-hint">{s('srItNone')}</p>
+            : (
+              <>
+                <p className="d-hint">{s('srItCount', { n: got.orders, items: got.items.reduce((n, x) => n + x[1], 0) })}</p>
+                <ul className="sr-items">
+                  {got.items.map(([name, q]) => <li key={name}><span>{nameOf(name, lang)}</span><b dir="ltr">×{q}</b></li>)}
+                </ul>
+              </>
+            )}
+      </div>
+    </Modal>
   )
 }
