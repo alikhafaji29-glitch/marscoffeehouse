@@ -543,7 +543,7 @@ const S = {
   rightOrdersSub: ['Receive and handle orders', 'استلام الطلبات ومعالجتها', 'وەرگرتن و جێبەجێکردنی داواکارییەکان'],
   rightAlways: ['Always', 'دائماً', 'هەمیشە'],
   rightStock: ['Stock', 'المخزون', 'کۆگا'],
-  rightStockSub: ['Open the menu to switch items out of stock and back, and see the stock log. No prices or edits.', 'فتح القائمة لتبديل توفّر الأصناف ورؤية سجل المخزون. بلا أسعار أو تعديل.', 'کردنەوەی مینیو بۆ گۆڕینی بەردەستبوونی کاڵاکان و بینینی تۆماری کۆگا. بێ نرخ و دەستکاری.'],
+  rightStockSub: ['Open the menu to switch items out of stock and back. No prices or edits. Each switch is kept in the manager\'s stock log.', 'فتح القائمة لتبديل توفّر الأصناف. بلا أسعار أو تعديل. كل تبديل يُحفظ في سجل المخزون لدى المدير.', 'کردنەوەی مینیو بۆ گۆڕینی بەردەستبوونی کاڵاکان. بێ نرخ و دەستکاری. هەر گۆڕینێک لە تۆماری کۆگای بەڕێوەبەر دەپارێزرێت.'],
   rightEvents: ['Events', 'الفعاليات', 'بۆنەکان'],
   rightEventsSub: ['Switch events on or off and edit them', 'تشغيل الفعاليات أو إيقافها وتعديلها', 'هەڵکردن و کوژاندنەوەی بۆنەکان و دەستکاریکردنیان'],
   rightOffers: ['Offers', 'العروض', 'ئۆفەرەکان'],

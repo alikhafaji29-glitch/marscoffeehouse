@@ -89,7 +89,7 @@ export function StaffScreen() {
   const barista = !!limitedRole // "barista" below: anyone who is not a manager
   const can = (r: Right) => !!limitedRole && roleCan(data.branch, limitedRole, r)
   const supervisor = can('stock') // the menu, to switch stock only
-  const LIMITED_PAGES = ['dashboard', 'orders', ...(can('events') ? ['events'] : []), ...(can('offers') ? ['offers'] : []), ...(can('stock') ? ['stocklog'] : [])]
+  const LIMITED_PAGES = ['dashboard', 'orders', ...(can('events') ? ['events'] : []), ...(can('offers') ? ['offers'] : [])] // the stock log (who switched what, and when) is the manager's alone (owner, 2026-12-13)
   const [page, setPage] = useState(() => read('mars-staff-page', 'dashboard'))
   const [mini, setMini] = useState(false) // the side menu folded to its icons (desktop)
   const [drawer, setDrawer] = useState(false) // the side menu slid in (phones)
@@ -270,9 +270,11 @@ export function StaffScreen() {
             <I.tools /><span>{s('navTools')}</span>
           </button>
           </>}
+          {!barista && (
           <button type="button" className={kind === 'stocklog' ? 'on' : ''} aria-current={kind === 'stocklog' ? 'page' : undefined} onClick={() => go('stocklog')} title={s('navStockLog')}>
             <I.warehouse /><span>{s('navStockLog')}</span>
           </button>
+          )}
           {!barista && (
           <button type="button" className={kind === 'walog' ? 'on' : ''} aria-current={kind === 'walog' ? 'page' : undefined} onClick={() => go('walog')} title={s('navWaLog')}>
             <I.whatsapp /><span>{s('navWaLog')}</span>

@@ -12,6 +12,27 @@ export type Figures = {
   cancel: { n: number; lost: number }; reasons: [string, number][]; gifts: number; disc: { n: number; amt: number }
   companies: [string, number, number, number][]; customers: { all: number; twice: number }
   wait: number | null; prep: number | null; over10: number; timed: number; compare: Compare
+  stock?: [string, number, number][] | null // weekly: items switched out of stock (item, times, minutes out); null = not in this report
+}
+
+/** Items switched out of stock in the period, from the stock log (owner, 2026-12-13: "add the items switched out of stock
+ *  in the weekly report"): [item, times switched off in the period, minutes out of stock inside the period], longest first.
+ *  `from` / `end` are Iraq days as UTC numbers, as in index.ts. An item that was already out when the period began counts
+ *  from the period's start; one still out counts up to now. The log began on 12 Dec 2026: nothing is known before it. */
+// deno-lint-ignore no-explicit-any
+export async function stockOut(db: { from: (t: string) => any }, branch: string, from: number, end: number, now = Date.now()): Promise<[string, number, number][]> {
+  const IRAQ = 3 * 3600e3
+  const a = from - IRAQ, z = end - IRAQ, b = Math.min(z, now)
+  const { data } = await db.from('stock_log').select('item,went,at').eq('branch', branch).gte('at', new Date(a - 35 * 86400e3).toISOString()).lt('at', new Date(z).toISOString()).order('at').limit(5000)
+  const m = new Map<string, { off: number | null; times: number; ms: number }>()
+  for (const r of (data ?? []) as { item: string; went: string; at: string }[]) {
+    const t = Date.parse(r.at), s = m.get(r.item) ?? { off: null, times: 0, ms: 0 }
+    if (r.went === 'off') { if (s.off === null) s.off = t; if (t >= a) s.times++ }
+    else if (s.off !== null) { if (t > a) s.ms += t - Math.max(s.off, a); s.off = null }
+    m.set(r.item, s)
+  }
+  for (const s of m.values()) if (s.off !== null && b > Math.max(s.off, a)) s.ms += b - Math.max(s.off, a)
+  return [...m].filter(([, s]) => s.times > 0 || s.ms > 0).map(([n, s]): [string, number, number] => [n, s.times, Math.round(s.ms / 60000)]).sort((x, y) => y[2] - x[2] || y[1] - x[1])
 }
 
 const iqd = (n: number) => Math.round(n).toLocaleString('en-US')
@@ -23,7 +44,7 @@ const dayLabel = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('e
 
 export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
   const NAVY = rgb(0.13, 0.19, 0.42), INK = rgb(0.12, 0.12, 0.18), MUTED = rgb(0.42, 0.44, 0.5), LINE = rgb(0.86, 0.87, 0.9), SOFT = rgb(0.95, 0.96, 0.98), ORANGE = rgb(0.91, 0.51, 0.23), WHITE = rgb(1, 1, 1), PALE = rgb(0.85, 0.88, 0.96), RED = rgb(0.7, 0.16, 0.12)
-  const RTL = /[֐-ࣿﭐ-﷿ﹰ-﻿]/
+  const RTL = /[\u0590-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
   const reg = await doc.embedFont(fonts[0], { subset: true })
@@ -33,7 +54,7 @@ export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
   type Opt = { size?: number; f?: PDFFont; color?: ReturnType<typeof rgb>; align?: 'left' | 'right' | 'center' }
   // one line; Arabic / Kurdish is shaped by fontkit, number and Latin runs inside it are laid out right to left
   const text = (raw: string | number, x: number, yy: number, { size = 9, f = reg, color = INK, align = 'left' }: Opt = {}) => {
-    const t = String(raw).replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
+    const t = String(raw).replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
     const w = f.widthOfTextAtSize(t, size)
     let at = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x
     if (!RTL.test(t)) return page.drawText(t, { x: at, y: yy, size, font: f, color })
@@ -136,6 +157,19 @@ export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
   rows(d.top.map(([n, q]) => [n, iqd(q)]), cA)
   section('Lowest sellers', 100)
   rows(d.low.map(([n, q]) => [n, iqd(q)]), cA)
+
+  if (d.stock) {
+    const cS: Col[] = [[M + 4, false], [M + 330, true], [W - M - 4, true]]
+    const dur = (min: number) => (min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${Math.floor(min / 1440)} d ${Math.floor((min % 1440) / 60)} h`)
+    section('Out of stock', 90)
+    if (d.stock.length) {
+      text('Items staff switched out of stock, from the stock log. Time out counts only the time inside this period.', M, y, { size: 7.8, color: MUTED })
+      y -= 14
+      head(['Item', 'Switched off', 'Time out of stock'], cS)
+      rows(d.stock.slice(0, 30).map(([n, t, min]) => [n, t ? `${t} time${t > 1 ? 's' : ''}` : 'before this period', dur(min)]), cS)
+      if (d.stock.length > 30) { text(`and ${d.stock.length - 30} more items.`, M, y, { size: 8.5, color: MUTED }); y -= 16 }
+    } else { text('No item was switched out of stock.', M, y, { size: 9 }); y -= 18 }
+  }
 
   section('Combos and offers')
   text(`Combos were ${d.combos.n} of ${d.sold} orders (${pct(d.combos.n, d.sold)}), ${iqd(d.combos.rev)} IQD, ${pct(d.combos.rev, d.revenue)} of revenue.`, M, y, { size: 9 })

@@ -7,7 +7,7 @@
 // compared per day; under 7 days there is no comparison. Test orders are left out, as in Analytics.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { buildReport } from './pdf.ts'
+import { buildReport, stockOut } from './pdf.ts'
 import type { Compare, Figures } from './pdf.ts'
 
 const GRAPH = Deno.env.get('WA_GRAPH_VERSION') ?? 'v23.0'
@@ -167,8 +167,9 @@ Deno.serve(async (req: Request) => {
     }
     const settings = ((cfgs ?? []).find((c) => c.branch === branch)?.settings ?? {}) as { drivers?: Driver[]; phone?: string }
     const f = figures(kind, branch, rows, from, end, beforeFrom, period, beforeLabel, settings.drivers ?? [], settings.phone ?? '', made)
+    f.stock = kind === 'weekly' ? await stockOut(db, branch, from, end) : null // the weekly report lists what was switched out of stock
     const pdf = await buildReport(f, [reg, bold])
-    const sum = { branch, period, orders: f.sold, revenue: f.revenue, cancelled: f.cancel.n, customers: f.customers, compare: f.compare, top: f.top.slice(0, 3), weeks: f.weeks, companies: f.companies, wait: f.wait, prep: f.prep, over10: f.over10 }
+    const sum = { branch, period, orders: f.sold, revenue: f.revenue, cancelled: f.cancel.n, customers: f.customers, compare: f.compare, top: f.top.slice(0, 3), weeks: f.weeks, companies: f.companies, wait: f.wait, prep: f.prep, over10: f.over10, stock: f.stock }
     if (dry) { out.push({ ...sum, pdf_bytes: pdf.length }); continue }
     const file = `Mars ${kind} report ${BRANCH[branch]} ${iso(from)}.pdf`
     out.push({ branch, ...(await send(db, branch, to, pdf, file, [kind === 'weekly' ? 'weekly' : 'monthly', `${BRANCH[branch]} · ${short2}`, String(f.sold), iqd(f.revenue)], `${kind} report`)) })

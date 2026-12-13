@@ -8,7 +8,7 @@
 // manager's sign-in (the owner's is every branch) returns that branch's PDF as base64; nothing is stored.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { buildReport } from './pdf.ts'
+import { buildReport, stockOut } from './pdf.ts'
 import type { Compare, Figures } from './pdf.ts'
 
 const IRAQ = 3 * 3600 * 1000
@@ -147,6 +147,7 @@ async function build(db: SupabaseClient, kind: 'weekly' | 'monthly', given: numb
   }
   const settings = ((cfgs ?? []).find((c) => c.branch === branch)?.settings ?? {}) as { drivers?: Driver[]; phone?: string }
   const f = figures(kind, branch, rows, from, end, beforeFrom, period, beforeLabel, settings.drivers ?? [], settings.phone ?? '', made)
+  f.stock = kind === 'weekly' ? await stockOut(db, branch, from, end) : null // the weekly report lists what was switched out of stock
   const pdf = await buildReport(f, fonts)
   return { f, pdf, from, file: `Mars ${kind} report ${BRANCH[branch]} ${kind === 'monthly' ? period : iso(from)}.pdf` }
 }
