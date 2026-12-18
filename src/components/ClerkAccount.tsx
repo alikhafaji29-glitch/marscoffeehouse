@@ -93,3 +93,23 @@ export function ClerkHeaderUser({ signIn }: { signIn: React.ReactNode }) {
   const name = user.firstName || user.fullName || user.primaryEmailAddress?.emailAddress || '?'
   return <a className="header-user" href="#account" aria-label={name} title={name}>{name.slice(0, 1).toUpperCase()}</a>
 }
+
+/** The sections menu's top row (owner, 2026-12-18: "after signing in, why is there a sign in button?"): the signed-in
+ *  customer's initial, name and email, linking to the account; `signedOut` (the Sign in / Join now pills) otherwise. */
+export function ClerkMenuUser({ signedOut, onClose }: { signedOut: React.ReactNode; onClose: () => void }) {
+  const { isSignedIn, user } = useUser()
+  if (!isSignedIn || !user) return <>{signedOut}</>
+  const email = user.primaryEmailAddress?.emailAddress ?? ''
+  const name = user.firstName || user.fullName || email || '?'
+  return (
+    <div className="sections-me">
+      <a className="sections-profile" href="#account" onClick={onClose}>
+        <span className="sections-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+        <span className="sections-profile-text">
+          <strong>{name}</strong>
+          {email && email !== name && <small dir="ltr">{email}</small>}
+        </span>
+      </a>
+    </div>
+  )
+}
