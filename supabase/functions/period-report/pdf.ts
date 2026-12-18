@@ -13,6 +13,16 @@ export type Figures = {
   companies: [string, number, number, number][]; customers: { all: number; twice: number }
   wait: number | null; prep: number | null; over10: number; timed: number; compare: Compare
   stock?: StockRow[] | null // weekly: items switched out of stock; null = not in this report
+  extra?: Extra | null // weekly: the sections after Service speed (database: report_extras); null = not in this report
+}
+// as public.report_extras returns it (owner, 2026-12-18)
+export type Extra = {
+  ratings: { asked: number; rated: number; avg: number | null; dist: [number, number][]; tags: [string, number][]; comments: [string | null, string, number | null, string, string | null, string | null][] }
+  lost: [string, number, number, number | null][] // item, hours out, about not sold, menu price
+  customers: { all: number; new: number; newRev: number; back: number; backRev: number; lapsed: number; regulars: number }
+  top: [string | null, string, number, number][] // name, phone, orders, spent
+  lateDays: [string, number, number, number][]; lateOrders: [string, string, string, string, number][] // day, order, received, started, minutes
+  events: { name: string; units: number; orders: number; items: [string, number][] }[]; shop: { units: number; orders: number; items: [string, number][] }
 }
 // one item's time out of stock in the period. A spell: went off at (null = before the period), came back at (null = still out), minutes out inside the period
 export type StockRow = { item: string; times: number; min: number; spells: [number | null, number | null, number][] }
@@ -98,6 +108,83 @@ export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
       y -= 15
     }
     y -= 4
+  }
+  // The weekly report's added sections, on pages of their own after the report itself (owner, 2026-12-18)
+  const TAG: Record<string, string> = { tasty: 'Delicious', quick: 'Quick', friendly: 'Friendly staff', packed: 'Well packed', slow: 'Took too long', temp: 'Not hot / cold enough', missing: 'Something missing', wrong: 'Wrong item', ok: 'No problem', sad: 'Disappointed', sooner: 'Tell me sooner next time', alt: 'Offer me something else', call: 'Please call me' }
+  const drawExtra = (x: Extra) => {
+    const note = (t: string) => { need(14); text(t, M, y, { size: 7.8, color: MUTED }); y -= 14 }
+    const line = (t: string, b = false) => { need(16); text(t, M, y, { size: 9, f: b ? bold : reg }); y -= 16 }
+    const c4: Col[] = [[M + 4, false], [M + 290, true], [M + 400, true], [W - M - 4, true]]
+    const c2: Col[] = [[M + 4, false], [M + 300, true]]
+    newPage()
+
+    section('Customer ratings', 120)
+    if (x.ratings.rated || x.ratings.tags.length || x.ratings.comments.length) {
+      line(x.ratings.rated ? `${x.ratings.avg} out of 5, from ${x.ratings.rated} customer${x.ratings.rated === 1 ? '' : 's'} who rated.` : 'No customer gave a star rating.', true)
+      if (x.ratings.rated) bars(x.ratings.dist.map(([r, n]) => [`${r} star${r > 1 ? 's' : ''}`, n, `${n}`]))
+      if (x.ratings.tags.length) { head(['What customers ticked', 'Times'], c2); rows(x.ratings.tags.map(([t, n]) => [TAG[t] ?? t, String(n)]), c2) }
+      if (x.ratings.comments.length) {
+        head(['Comments', ''], c2)
+        for (const [code, kind, r, c, nm, ph] of x.ratings.comments) {
+          need(32)
+          text(`${nm || '-'} · ${ph || '-'} · order #${code ?? '-'} · ${kind === 'cancelled' ? 'cancelled order' : r ? `${r} star${r > 1 ? 's' : ''}` : 'no rating'}`, M + 4, y, { size: 8.5, f: bold }); y -= 13
+          const words = `"${c.replace(/\s+/g, ' ').trim()}"`.split(' ')
+          let ln = ''
+          for (const w of words) { if (ln && reg.widthOfTextAtSize(`${ln} ${w}`, 8.5) > CW - 8) { need(13); text(ln, M + 4, y, { size: 8.5 }); y -= 12; ln = w } else ln = ln ? `${ln} ${w}` : w }
+          need(17); text(ln, M + 4, y, { size: 8.5 }); y -= 17
+        }
+        y -= 2
+      }
+    } else line('No customer left a rating or a comment.')
+
+    section('Sales missed while out of stock', 110)
+    const lost = x.lost.filter((l) => l[2] >= 0.5)
+    if (lost.length) {
+      note('An estimate: what each item usually sells in the same hours of the week (average of the 4 weeks before), for the hours it was out.')
+      head(['Item', 'Hours out', 'About not sold', 'At menu price IQD'], c4)
+      rows(lost.map(([n, h, u, p]) => [n, `${Math.round(h)} h`, `${Math.round(u)}`, p ? iqd(Math.round(u) * p) : '-']), c4)
+      line(`About ${iqd(lost.reduce((n, l) => n + Math.round(l[2]), 0))} items, ${iqd(lost.reduce((n, l) => n + Math.round(l[2]) * (l[3] ?? 0), 0))} IQD at menu price.`, true)
+      if (x.lost.length > lost.length) note(`${x.lost.length - lost.length} more item${x.lost.length - lost.length === 1 ? ' was' : 's were'} out but usually sell under one in those hours.`)
+    } else line(x.lost.length ? 'Items were out of stock, but only in hours when they usually sell under one.' : 'No item was out of stock.')
+
+    section('New and returning customers', 90)
+    const c = x.customers
+    head(['', 'Customers', 'Share', 'Spent IQD'], c4)
+    rows([['Ordered for the first time', String(c.new), pct(c.new, c.all), iqd(c.newRev)], ['Came back', String(c.back), pct(c.back, c.all), iqd(c.backRev)]], c4)
+    line(`${c.lapsed} of ${c.regulars} regulars (3 orders or more) have not ordered for 14 days or longer.`, true)
+
+    section('Late orders', 130)
+    note('Late = waited over 10 minutes from received to preparing, as staff tapped it.')
+    head(['Day', 'Orders timed', 'Late', 'Middle wait'], c4)
+    rows(x.lateDays.map(([dd, n, l, m]) => [dayLabel(dd), String(n), `${l} (${pct(l, n)})`, `${m} min`]), c4)
+    if (x.lateOrders.length) {
+      const cO: Col[] = [[M + 4, false], [M + 200, false], [M + 330, true], [M + 430, true], [W - M - 4, true]]
+      head(['Each late order: day', 'Order', 'Received', 'Started', 'Waited'], cO)
+      rows(x.lateOrders.slice(0, 40).map(([dd, code, r, p, m]) => [dayLabel(dd), `#${code}`, r, p, m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`]), cO)
+      if (x.lateOrders.length > 40) note(`and ${x.lateOrders.length - 40} more late orders.`)
+    } else line('No order waited over 10 minutes.')
+
+    section('Events and Mars Shop', 110)
+    const cE: Col[] = [[M + 4, false], [M + 300, true], [W - M - 4, true]]
+    for (const e of x.events) {
+      need(40)
+      text(`${e.name}: ${e.units} item${e.units === 1 ? '' : 's'} in ${e.orders} order${e.orders === 1 ? '' : 's'}`, M, y, { size: 9, f: bold }); y -= 15
+      if (e.items.length) rows(e.items.map(([n, u]) => [n, String(u), pct(u, e.units)]), cE); else y -= 3
+    }
+    if (!x.events.length) line('No event was switched on.')
+    line(`Mars Shop: ${x.shop.units} item${x.shop.units === 1 ? '' : 's'} in ${x.shop.orders} order${x.shop.orders === 1 ? '' : 's'}.`, true)
+    if (x.shop.items.length) rows(x.shop.items.map(([n, u]) => [n, String(u), pct(u, x.shop.units)]), cE)
+
+    section('Top customers', 190)
+    if (x.top.length) {
+      const cP: Col[] = [[M + 4, false], [M + 250, false], [M + 400, true], [W - M - 4, true]]
+      head(['Name', 'Phone', 'Orders', 'Spent IQD'], cP)
+      rows(x.top.map(([n, ph, o, sp]) => [n || '-', ph, String(o), iqd(sp)]), cP)
+    } else line('No orders.')
+  }
+  const closing = () => {
+    need(14)
+    text(`Test orders left out. Questions: Mars CoffeeHouse ${d.branch}${d.phone ? `, ${d.phone}` : ''}. Made automatically on ${d.made}.`, M, Math.max(y, M + 14), { size: 7.5, color: MUTED })
   }
   newPage()
 
@@ -211,7 +298,7 @@ export async function buildReport(d: Figures, fonts: [Uint8Array, Uint8Array]) {
   text('Road time is left out: staff mark orders delivered in batches, so it would not be true.', M, y, { size: 7.8, color: MUTED })
   y -= 18
 
-  need(14)
-  text(`Test orders left out. Questions: Mars CoffeeHouse ${d.branch}${d.phone ? `, ${d.phone}` : ''}. Made automatically on ${d.made}.`, M, Math.max(y, M + 14), { size: 7.5, color: MUTED })
+  if (d.extra) drawExtra(d.extra)
+  closing()
   return await doc.save()
 }
