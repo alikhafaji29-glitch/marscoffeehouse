@@ -6,6 +6,7 @@ import { openBuild } from '../bus'
 import { shopOn } from '../shop'
 import { FEATURES } from '../features'
 import { useAccount } from '../account'
+import { ClerkMenuUser, clerkOn } from './ClerkAccount'
 import { Notifications } from './Notifications'
 
 /* Phone: the sections list behind the top-right button (Blank Street keeps the header to logo + actions). */
@@ -29,6 +30,13 @@ export function SectionsMenu({ onClose }: { onClose: () => void }) {
     ...(FEATURES.community ? [{ href: '#community', label: t('cardCommunity') }] : []),
     { href: '#hours', label: t('cardHours') },
   ]
+  // the pills for a visitor; with Clerk sign-in on, the customer is Clerk's, not the old on-device account (2026-12-18)
+  const pills = (
+    <div className="sections-auth">
+      <a className="pill outline" href="#account" onClick={onClose}>{t('signInTitle')}</a>
+      <a className="pill solid" href="#join" onClick={onClose}>{t('joinNow')}</a>
+    </div>
+  )
   return (
     <div className="sections" role="dialog" aria-modal="true" aria-label={t('sections')}>
       {/* Starbucks-style pills (owner, 2026-09-14): Sign in (outlined) + Join now (solid) for visitors, the profile row once
@@ -44,12 +52,7 @@ export function SectionsMenu({ onClose }: { onClose: () => void }) {
           </a>
           {(FEATURES.gifts || FEATURES.community) && <Notifications bell />}
         </div>
-      ) : (
-        <div className="sections-auth">
-          <a className="pill outline" href="#account" onClick={onClose}>{t('signInTitle')}</a>
-          <a className="pill solid" href="#join" onClick={onClose}>{t('joinNow')}</a>
-        </div>
-      )}
+      ) : clerkOn ? <ClerkMenuUser signedOut={pills} onClose={onClose} /> : pills}
       <hr className="sections-divider" />
       <nav className="sections-list">
         {links.map((l) => <a key={l.href} href={l.href} onClick={l.onClick || onClose}>{l.label}</a>)}
