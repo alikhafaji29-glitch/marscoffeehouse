@@ -148,6 +148,8 @@ async function build(db: SupabaseClient, kind: 'weekly' | 'monthly', given: numb
   const settings = ((cfgs ?? []).find((c) => c.branch === branch)?.settings ?? {}) as { drivers?: Driver[]; phone?: string }
   const f = figures(kind, branch, rows, from, end, beforeFrom, period, beforeLabel, settings.drivers ?? [], settings.phone ?? '', made)
   f.stock = kind === 'weekly' ? await stockOut(db, branch, from, end) : null // the weekly report lists what was switched out of stock
+  // and its added sections, worked out by the database (report_extras); a failure leaves them out, the report still goes
+  f.extra = kind === 'weekly' ? ((await db.rpc('report_extras', { p_branch: branch, p_from: new Date(from - IRAQ).toISOString(), p_to: new Date(end - IRAQ).toISOString() })).data ?? null) : null
   const pdf = await buildReport(f, fonts)
   return { f, pdf, from, file: `Mars ${kind} report ${BRANCH[branch]} ${kind === 'monthly' ? period : iso(from)}.pdf` }
 }
