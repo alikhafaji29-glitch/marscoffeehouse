@@ -49,7 +49,8 @@ export function CartModal({
   const { t, lang } = useLang()
   const { lines, setQty, clear, total, basket, add } = useCart()
   useStaff(); useMenuVersion() // the row follows the branch's settings and the menu's stock as they change
-  const more = basket === 'order' && lines.length > 0 ? lastAddItems() : []
+  // an item already in the basket is not offered again (owner, 2026-12-21), in any size or at any price
+  const more = basket === 'order' && lines.length > 0 ? lastAddItems().filter((x) => !lines.some((l) => l.name === x.it.name)) : []
 
   return (
     <div className="modal-overlay sheet-overlay" onClick={onClose}>
