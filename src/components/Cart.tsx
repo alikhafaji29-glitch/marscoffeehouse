@@ -3,6 +3,10 @@ import { useEffect, useState } from 'react'
 import { lineKey, useCart } from '../cart'
 import { useLang } from '../i18n'
 import { dropsFrom } from '../fx'
+import { LAST_ADD_OPT, lastAddItems } from '../lastAdd'
+import { ItemPic } from './MenuSection'
+import { useStaff } from '../staff/store'
+import { useMenuVersion } from '../menuAdmin'
 
 export function CartBar({ onOpen }: { onOpen: () => void }) {
   const { t } = useLang()
@@ -43,7 +47,9 @@ export function CartModal({
   onCheckout: () => void
 }) {
   const { t, lang } = useLang()
-  const { lines, setQty, clear, total, basket } = useCart()
+  const { lines, setQty, clear, total, basket, add } = useCart()
+  useStaff(); useMenuVersion() // the row follows the branch's settings and the menu's stock as they change
+  const more = basket === 'order' && lines.length > 0 ? lastAddItems() : []
 
   return (
     <div className="modal-overlay sheet-overlay" onClick={onClose}>
@@ -76,6 +82,23 @@ export function CartModal({
             )
           })}
         </div>
+
+        {more.length > 0 && (
+          <section className="last-add" aria-label={t('lastAddTitle')}>
+            <h3>{t('lastAddTitle')}</h3>
+            <ul>
+              {more.map(({ it, size, was, now }) => (
+                <li key={it.name}>
+                  <span className="last-add-pic" aria-hidden="true"><ItemPic name={it.name} size={56} /></span>
+                  <span className="last-add-name">{nameOf(it.name, lang)}{size && <small dir="ltr"> {size}</small>}</span>
+                  <span className="last-add-price" dir="ltr">{now < was && <s>{was.toLocaleString('en-US')}</s>} <b>{now.toLocaleString('en-US')}</b> <small>IQD</small></span>
+                  {now < was && <span className="last-add-off">{t('lastAddOff').replace('{n}', String(Math.round((1 - now / was) * 100)))}</span>}
+                  <button type="button" className="last-add-btn" aria-label={`${t('lastAddAdd')}: ${nameOf(it.name, lang)}`} onClick={() => add({ name: it.name, size, price: now, ...(now < was && { opts: [LAST_ADD_OPT] }) }, 1)}>+ {t('lastAddAdd')}</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <div className="cart-total">
           <span>{t('total')}</span>

@@ -7,6 +7,7 @@ import type { SKey } from './strings'
 import { useS } from './strings'
 import { ALL_ITEMS } from '../menu'
 import { isSock } from '../shop'
+import { dealPrice } from '../lastAdd'
 import { FESTIVE_UNTIL } from '../christmas'
 import { iqd } from '../account'
 import { backendOn } from '../backend'
@@ -101,9 +102,44 @@ export function Website() {
         <p className="d-hint">{s('shopSetHint')}</p>
         {set.shopItems && <div><button type="button" className="d-btn line" onClick={() => patch({ shopItems: undefined })}>{s('shopSetReset')}</button></div>}
       </Card>
+      <LastAdd key={'l' + b} />
       <Texts key={'t' + b} />
       <p className="demo-note">{s(backendOn ? 'siteSaved' : 'savedAuto')}</p>
     </div>
+  )
+}
+
+/* Add to your order: the row at the bottom of the customer's order sheet. The switch and the list save at once; a price is
+ * saved when its box is left, and counts only while it is under the menu price. */
+function LastAdd() {
+  const s = useS()
+  const data = useStaff()
+  const set = settingsFor(data.branch).lastAdd ?? {}
+  const items = set.items ?? []
+  const save = (p: Partial<NonNullable<Settings['lastAdd']>>) => update((st) => ({ settings: { ...st.settings, [st.branch]: { ...settingsFor(st.branch), lastAdd: { ...settingsFor(st.branch).lastAdd, ...p } } } }))
+  const setItem = (name: string, p: { deal?: boolean; price?: number }) => save({ items: items.map((x) => (x.name === name ? { ...x, ...p } : x)) })
+  const menuPrice = (name: string) => { const it = ALL_ITEMS.find((i) => i.name === name); return it ? (Array.isArray(it.price) ? it.price[0] : it.price) : 0 }
+  return (
+    <Card title={s('lastAddTitle')} sub={s('lastAddSub')}>
+      <div className="d-switch-row">
+        <span className="d-row-icon"><I.money /></span>
+        <div><b>{s('lastAddShow')}</b><small>{s('lastAddShowHint')}</small></div>
+        <Switch on={!!set.on} onChange={(v) => save({ on: v })} label={s('lastAddShow')} />
+      </div>
+      <ItemPicker label={s('lastAddItems')} value={items.map((x) => x.name)} onChange={(v) => save({ items: v.map((n) => items.find((x) => x.name === n) ?? { name: n }) })} />
+      {items.map((x) => {
+        const was = menuPrice(x.name)
+        const bad = !!x.deal && dealPrice(was, true, x.price) === was
+        return (
+          <div key={x.name} className="d-switch-row line d-lastadd">
+            <div><b>{x.name}</b><small>{s('lastAddMenuPrice')}: <span dir="ltr">{iqd(was)} IQD</span>{bad && <em> · {s('lastAddBad')}</em>}</small></div>
+            {x.deal && <Field label={s('lastAddPrice')}><input key={x.price ?? 0} type="number" inputMode="numeric" min={0} step={250} dir="ltr" aria-label={`${s('lastAddPrice')}: ${x.name}`} defaultValue={x.price || ''} onBlur={(e) => setItem(x.name, { price: Math.max(0, Math.round(Number(e.target.value) || 0)) })} /></Field>}
+            <Switch on={!!x.deal} onChange={(v) => setItem(x.name, { deal: v })} label={`${s('lastAddDeal')}: ${x.name}`} />
+          </div>
+        )
+      })}
+      <p className="d-hint">{s('lastAddHint')}</p>
+    </Card>
   )
 }
 

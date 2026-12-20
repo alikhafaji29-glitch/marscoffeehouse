@@ -567,3 +567,6 @@ button.d-chip.on { background: var(--d-ink); color: #fff; }
 .sr-items li:last-child { border-bottom: 0; }
 .sr-items-box { display: block; width: 100%; }
 .sr-items-box .sr-items-filter { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+/* Website → Add to your order: one row per item */
+.d-lastadd em { color: #b3261e; font-style: normal; }
