@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { LAST_ADD_OPT } from '../lastAdd'
+import { LAST_ADD_OPT, lastAddIn } from '../lastAdd'
 import { LastAddRow } from './LastAddRow'
 import { createPortal } from 'react-dom'
 import { useLang } from '../i18n'
@@ -454,7 +454,7 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
               )}
               {!adding && <button type="button" className="combo-add combo-add-more" onClick={() => { setAdding(true); setNote(''); bodyRef.current?.scrollTo({ top: 0 }) }}>+ {s('comboAddMore')}</button>}
               {/* the staff's Add to your order row (owner, 2026-12-21): not the items already in the combos or added from the menu */}
-              {!adding && <LastAddRow taken={[...pickSteps.flatMap((x) => chosen(x.k, groups[x.i].g.id)), ...more.map((m) => m.name)]} onAdd={(p) => setMore((now) => (now.some((m) => m.name === p.it.name) ? now : [...now, { name: p.it.name, size: p.size, price: p.now, qty: 1, ...(p.now < p.was && { special: true }) }]))} />}
+              {!adding && lastAddIn('positive') && <LastAddRow taken={[...pickSteps.flatMap((x) => chosen(x.k, groups[x.i].g.id)), ...more.map((m) => m.name)]} onAdd={(p) => setMore((now) => (now.some((m) => m.name === p.it.name) ? now : [...now, { name: p.it.name, size: p.size, price: p.now, qty: 1, ...(p.now < p.was && { special: true }) }]))} />}
               {adding && (
                 <div className="combo-more">
                   <input className="combo-more-find" value={moreFind} onChange={(e) => setMoreFind(e.target.value)} placeholder={s('comboMoreFind')} aria-label={s('comboMoreFind')} />

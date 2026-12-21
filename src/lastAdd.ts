@@ -6,13 +6,18 @@
 // staff see on the order why it costs less.
 import { MENU } from './menu'
 import type { MenuItem } from './menu'
-import { settingsFor } from './staff/store'
+import { activeEvents, settingsFor } from './staff/store'
 
 export const LAST_ADD_OPT = 'Special price'
 export interface LastAddPick { it: MenuItem; size?: string; was: number; now: number }
 
 /** the price a discount may take: under the menu price and above zero; anything else leaves the menu price */
 export const dealPrice = (was: number, deal?: boolean, price?: number) => (deal && price && price > 0 && price < was ? Math.round(price) : was)
+
+/** staff's two extra places for the row (owner, 2026-12-21: "make it optional in staff's page, to turn it on on positive hours
+ *  menu, events"): the Positive Hours details, and a basket that holds an item of a running event */
+export const lastAddIn = (place: 'positive' | 'events') => !!settingsFor().lastAdd?.[place]
+export const hasEventItem = (names: string[]) => { const ev = new Set(activeEvents().flatMap((e) => e.items)); return names.some((n) => ev.has(n)) }
 
 /** what the sheet offers: staff's items in their order, each at its smallest size; one the branch does not sell or has out of stock is left out */
 export function lastAddItems(): LastAddPick[] {

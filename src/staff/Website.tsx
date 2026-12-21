@@ -126,6 +126,12 @@ function LastAdd() {
         <div><b>{s('lastAddShow')}</b><small>{s('lastAddShowHint')}</small></div>
         <Switch on={!!set.on} onChange={(v) => save({ on: v })} label={s('lastAddShow')} />
       </div>
+      {set.on && (['positive', 'events'] as const).map((k) => (
+        <div key={k} className="d-switch-row line">
+          <div><b>{s(k === 'positive' ? 'lastAddPositive' : 'lastAddEvents')}</b><small>{s(k === 'positive' ? 'lastAddPositiveHint' : 'lastAddEventsHint')}</small></div>
+          <Switch on={!!set[k]} onChange={(v) => save({ [k]: v })} label={s(k === 'positive' ? 'lastAddPositive' : 'lastAddEvents')} />
+        </div>
+      ))}
       <ItemPicker label={s('lastAddItems')} value={items.map((x) => x.name)} onChange={(v) => save({ items: v.map((n) => items.find((x) => x.name === n) ?? { name: n }) })} />
       {items.map((x) => {
         const was = menuPrice(x.name)

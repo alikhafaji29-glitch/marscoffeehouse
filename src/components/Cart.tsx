@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { lineKey, useCart } from '../cart'
 import { useLang } from '../i18n'
 import { dropsFrom } from '../fx'
-import { LAST_ADD_OPT } from '../lastAdd'
+import { LAST_ADD_OPT, hasEventItem, lastAddIn } from '../lastAdd'
 import { LastAddRow } from './LastAddRow'
 
 export function CartBar({ onOpen }: { onOpen: () => void }) {
@@ -80,7 +80,7 @@ export function CartModal({
         </div>
 
         {/* an item already in the basket is not offered again (owner, 2026-12-21), in any size or at any price */}
-        {basket === 'order' && lines.length > 0 && <LastAddRow edge taken={lines.map((l) => l.name)} onAdd={(p) => add({ name: p.it.name, size: p.size, price: p.now, ...(p.now < p.was && { opts: [LAST_ADD_OPT] }) }, 1)} />}
+        {basket === 'order' && lines.length > 0 && (lastAddIn('events') || !hasEventItem(lines.map((l) => l.name))) && <LastAddRow edge taken={lines.map((l) => l.name)} onAdd={(p) => add({ name: p.it.name, size: p.size, price: p.now, ...(p.now < p.was && { opts: [LAST_ADD_OPT] }) }, 1)} />}
 
         <div className="cart-total">
           <span>{t('total')}</span>

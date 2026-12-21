@@ -74,7 +74,8 @@ export interface Settings { reach: 'dashboard' | 'whatsapp'; whatsapp: string; d
 // poster: staff's poster for the event's Home section (its path in the `menu` bucket); noPoster: the section opens with its items
 export interface EventX { id: string; name: L3; theme: string; desc: L3; promo: L3; items: string[]; active: boolean; title?: L3; eyebrow?: L3; photos?: Record<string, string>; poster?: string; noPoster?: boolean }
 /** the row of items at the bottom of the Your order sheet (2026-12-21): on / off, and per item a discount switch and the price after it */
-export interface LastAddSet { on?: boolean; items?: { name: string; deal?: boolean; price?: number }[] }
+// positive: also on the Positive Hours details; events: also when the basket holds an item of a running event (both off until staff switch them on)
+export interface LastAddSet { on?: boolean; positive?: boolean; events?: boolean; items?: { name: string; deal?: boolean; price?: number }[] }
 // skip: items of the chosen categories left out of the step (owner, 2026-10-26: whole categories, then untick items)
 export interface OfferGroup { id: string; label: L3; pick: number; mode: 'cats' | 'items'; cats: string[]; items: string[]; skip?: string[] }
 export interface Offer {
