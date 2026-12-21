@@ -284,7 +284,7 @@ function SlideMediaCard() {
 
 /* The site's sentences staff may reword, in the three languages. A draft: stored on Save. The boxes start with the site's
  * own words; a text left as the site wrote it is not stored, so it keeps following the site. */
-const TEXT_NAME: Record<SiteText, [SKey, SKey]> = { greatDay: ['textBand', 'textBandHint'], xmasFreeDelivery: ['textXmas', 'textXmasHint'], xmasShift: ['textToppings', 'textToppingsHint'], giftSocks: ['textGift', 'textGiftHint'] }
+const TEXT_NAME: Record<SiteText, [SKey, SKey]> = { greatDay: ['textBand', 'textBandHint'], xmasFreeDelivery: ['textXmas', 'textXmasHint'], xmasShift: ['textToppings', 'textToppingsHint'], giftSocks: ['textGift', 'textGiftHint'], lastAddTitle: ['textPicked', 'textPickedHint'] }
 const textDefault = (k: SiteText): L3 => ({ en: siteTextDefault(k, 'en'), ar: siteTextDefault(k, 'ar'), ku: siteTextDefault(k, 'ku') })
 function Texts() {
   const s = useS()
