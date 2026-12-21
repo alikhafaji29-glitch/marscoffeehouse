@@ -5,8 +5,12 @@ import { mediaUrl, removeSlideFiles, siteUrl, uploadSlide } from '../menuAdmin'
 import { siteTextDefault } from '../siteText'
 import type { SKey } from './strings'
 import { useS } from './strings'
-import { ALL_ITEMS } from '../menu'
+import { ALL_ITEMS, MENU } from '../menu'
+import { CURATED } from '../menu'
+import { catLabel } from '../components/MenuSection'
+import { useLang } from '../i18n'
 import { isSock } from '../shop'
+import { dealPrice } from '../lastAdd'
 import { FESTIVE_UNTIL } from '../christmas'
 import { iqd } from '../account'
 import { backendOn } from '../backend'
@@ -101,9 +105,66 @@ export function Website() {
         <p className="d-hint">{s('shopSetHint')}</p>
         {set.shopItems && <div><button type="button" className="d-btn line" onClick={() => patch({ shopItems: undefined })}>{s('shopSetReset')}</button></div>}
       </Card>
+      <LastAdd key={'l' + b} />
       <Texts key={'t' + b} />
       <p className="demo-note">{s(backendOn ? 'siteSaved' : 'savedAuto')}</p>
     </div>
+  )
+}
+
+/* Add to your order: the row at the bottom of the customer's order sheet. The switch and the list save at once; a price is
+ * saved when its box is left, and counts only while it is under the menu price. */
+function LastAdd() {
+  const s = useS()
+  const data = useStaff()
+  const set = settingsFor(data.branch).lastAdd ?? {}
+  const items = set.items ?? []
+  const save = (p: Partial<NonNullable<Settings['lastAdd']>>) => update((st) => ({ settings: { ...st.settings, [st.branch]: { ...settingsFor(st.branch), lastAdd: { ...settingsFor(st.branch).lastAdd, ...p } } } }))
+  const setItem = (name: string, p: { deal?: boolean; price?: number }) => save({ items: items.map((x) => (x.name === name ? { ...x, ...p } : x)) })
+  const { lang } = useLang()
+  // a whole category at once (owner, 2026-12-21): its items the branch sells and the row does not have yet, at the end
+  const cats = MENU.filter((c) => !CURATED.includes(c.id)).map((c) => ({ id: c.id, names: c.items.filter((i) => !i.hidden || i.offMenu).map((i) => i.name) })).filter((c) => c.names.length)
+  const addCat = (id: string) => { const have = new Set(items.map((x) => x.name)); const fresh = (cats.find((c) => c.id === id)?.names ?? []).filter((n, i, l) => !have.has(n) && l.indexOf(n) === i); if (fresh.length) save({ items: [...items, ...fresh.map((name) => ({ name }))] }) }
+  const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= items.length) return; const l = [...items]; [l[i], l[j]] = [l[j], l[i]]; save({ items: l }) }
+  const menuPrice = (name: string) => { const it = ALL_ITEMS.find((i) => i.name === name); return it ? (Array.isArray(it.price) ? it.price[0] : it.price) : 0 }
+  return (
+    <Card title={s('lastAddTitle')} sub={s('lastAddSub')}>
+      <div className="d-switch-row">
+        <span className="d-row-icon"><I.money /></span>
+        <div><b>{s('lastAddShow')}</b><small>{s('lastAddShowHint')}</small></div>
+        <Switch on={!!set.on} onChange={(v) => save({ on: v })} label={s('lastAddShow')} />
+      </div>
+      {set.on && (['positive', 'events'] as const).map((k) => (
+        <div key={k} className="d-switch-row line">
+          <div><b>{s(k === 'positive' ? 'lastAddPositive' : 'lastAddEvents')}</b><small>{s(k === 'positive' ? 'lastAddPositiveHint' : 'lastAddEventsHint')}</small></div>
+          <Switch on={!!set[k]} onChange={(v) => save({ [k]: v })} label={s(k === 'positive' ? 'lastAddPositive' : 'lastAddEvents')} />
+        </div>
+      ))}
+      <ItemPicker label={s('lastAddItems')} value={items.map((x) => x.name)} onChange={(v) => save({ items: v.map((n) => items.find((x) => x.name === n) ?? { name: n }) })} />
+      <Field label={s('lastAddCat')} hint={s('lastAddCatHint')}>
+        <select value="" onChange={(e) => addCat(e.target.value)}>
+          <option value="">{s('lastAddCatPick')}</option>
+          {cats.map((c) => <option key={c.id} value={c.id}>{catLabel(c.id, lang)} · {c.names.length}</option>)}
+        </select>
+      </Field>
+      {items.map((x, i) => {
+        const was = menuPrice(x.name)
+        const bad = !!x.deal && dealPrice(was, true, x.price) === was
+        return (
+          <div key={x.name} className="d-switch-row line d-lastadd">
+            <span className="d-site-n">{i + 1}</span>
+            <div><b>{x.name}</b><small>{s('lastAddMenuPrice')}: <span dir="ltr">{iqd(was)} IQD</span>{bad && <em> · {s('lastAddBad')}</em>}</small></div>
+            {x.deal && <Field label={s('lastAddPrice')}><input key={x.price ?? 0} type="number" inputMode="numeric" min={0} step={250} dir="ltr" aria-label={`${s('lastAddPrice')}: ${x.name}`} defaultValue={x.price || ''} onBlur={(e) => setItem(x.name, { price: Math.max(0, Math.round(Number(e.target.value) || 0)) })} /></Field>}
+            <Switch on={!!x.deal} onChange={(v) => setItem(x.name, { deal: v })} label={`${s('lastAddDeal')}: ${x.name}`} />
+            <span className="d-site-move">
+              <button type="button" className="d-icon-btn" disabled={i === 0} aria-label={`${s('moveUp')}: ${x.name}`} title={s('moveUp')} onClick={() => move(i, -1)}><I.chevron dir="up" /></button>
+              <button type="button" className="d-icon-btn" disabled={i === items.length - 1} aria-label={`${s('moveDown')}: ${x.name}`} title={s('moveDown')} onClick={() => move(i, 1)}><I.chevron dir="down" /></button>
+            </span>
+          </div>
+        )
+      })}
+      <p className="d-hint">{s('lastAddHint')}</p>
+    </Card>
   )
 }
 

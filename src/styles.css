@@ -2483,3 +2483,21 @@ body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 .ev-poster-cta { display: block; width: max-content; margin: 0 auto; transform: translateY(-50%); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); pointer-events: none; }
 .ev-poster { padding-bottom: 0.2rem; }
 @media (min-width: 761px) { .ev-poster img { width: auto; height: min(88vh, 775px); } }
+
+/* Add to your order: the row at the bottom of the Your order sheet (2026-12-21) */
+.last-add { contain: inline-size; min-width: 0; box-sizing: border-box; padding: 0.8rem 0 0; border-top: 1px solid rgba(32, 52, 105, 0.1); }
+.last-add h3 { margin: 0 1.2rem 0.6rem; font-size: 0.95rem; font-weight: 700; color: #203469; }
+.last-add ul { list-style: none; margin: 0; padding: 0 1.2rem 0.4rem; display: flex; gap: 0.7rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 1.2rem; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.last-add ul::-webkit-scrollbar { display: none; }
+.last-add li { flex: 0 0 8.6rem; scroll-snap-align: start; display: flex; flex-direction: column; gap: 0.25rem; padding: 0.6rem; border-radius: 14px; background: rgba(128, 191, 233, 0.14); }
+.last-add-pic { height: 5.4rem; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #fff; }
+.last-add-pic img { width: 100%; height: 100%; object-fit: cover; }
+.last-add-name { font-size: 0.82rem; font-weight: 600; line-height: 1.25; min-height: 2.05rem; color: #203469; }
+.last-add-name small { font-weight: 400; color: rgba(32, 52, 105, 0.55); }
+.last-add-price { font-size: 0.85rem; font-variant-numeric: tabular-nums; color: #203469; }
+.last-add-price s { color: rgba(32, 52, 105, 0.5); margin-inline-end: 0.15rem; }
+.last-add-price small { font-size: 0.7em; color: rgba(32, 52, 105, 0.5); }
+.last-add-btn { margin-top: auto; border: 0; border-radius: 999px; padding: 0.4rem 0.6rem; font: inherit; font-size: 0.8rem; font-weight: 600; color: #fff; background: #203469; cursor: pointer; }
+.last-add.edge { max-width: calc(100% + 2.4rem); margin: 0 -1.2rem; }
+.last-add:not(.edge) h3 { margin-inline: 0; }
+.last-add:not(.edge) ul { padding-inline: 0; scroll-padding-inline: 0; }

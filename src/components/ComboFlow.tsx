@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { LAST_ADD_OPT, lastAddIn } from '../lastAdd'
+import { LastAddRow } from './LastAddRow'
 import { createPortal } from 'react-dom'
 import { useLang } from '../i18n'
 import { unlockAudio } from '../chime'
@@ -50,7 +52,7 @@ import { clockNow } from '../clock'
 /** the menu's own sections for adding items (not the Home picks, nor the add-ons, which go with a drink) */
 const NOT_SECTIONS = ['positive', 'season', 'signature', 'extra']
 const priceAt = (it: MenuItem, i: number) => (Array.isArray(it.price) ? it.price[i] ?? it.price[0] : it.price)
-type More = { name: string; size?: string; price: number; qty: number }
+type More = { name: string; size?: string; price: number; qty: number; special?: boolean } // special: from the Add to your order row, at its discounted price
 /** what the customer may pick in a group, grouped by menu category; out-of-stock items are left out */
 function choices(g: OfferGroup): { cat: string; items: MenuItem[] }[] {
   // "Decaf coffee" is a choice on a coffee (customize.ts), never a drink of its own, even where an offer lists the Extras section
@@ -209,13 +211,13 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
   // the choices made on a combo drink, in the customer's language, for the details' list
   const choiceWords = (k: number, it: MenuItem) => { const gs = groupsFor(it, lang, zi(k, it)); const pk = custom[kk(k, it.name)] ?? defaultPicks(gs); return gs.flatMap((g) => g.options.filter((o) => pk[g.id]?.includes(o.id) && (g.always || o.id !== g.defaultId)).map((o) => { const n = timesPicked(pk, g, o.id); return o.label + (g.kind === 'count' && n > 1 ? ` ×${n}` : '') })).join(', ') }
   const lineOf = (k: number, n: string) => { const it = ALL.find((i) => i.name === n); const z = it && sizeOf(k, it); const o = it && optsOf(k, it); const words = o ? summary(o.picks, o.groups) : []; return `${n}${z ? ` (${z})` : ''}${words.length ? ` · ${words.join(', ')}` : ''}${count > 1 || more.length ? ` · Combo ${k + 1}` : ''} ×1` }
-  const lines = [...pickSteps.flatMap((x) => chosen(x.k, groups[x.i].g.id).map((n) => lineOf(x.k, n))), ...more.map((m) => `${m.name}${m.size ? ` (${m.size})` : ''} ×${m.qty}`)]
+  const lines = [...pickSteps.flatMap((x) => chosen(x.k, groups[x.i].g.id).map((n) => lineOf(x.k, n))), ...more.map((m) => `${m.name}${m.size ? ` (${m.size})` : ''}${m.special ? ` · ${LAST_ADD_OPT}` : ''} ×${m.qty}`)]
   const moreCost = more.reduce((n, m) => n + m.price * m.qty, 0)
   const addMore = (it: MenuItem, i: number) => {
     const size = it.sizes?.[i]
     // from the list as it is now (two quick taps both count)
     setMore((now) => {
-      const at = now.findIndex((m) => m.name === it.name && m.size === size)
+      const at = now.findIndex((m) => m.name === it.name && m.size === size && !m.special) // a discounted line stays its own
       return at >= 0 ? now.map((m, j) => (j === at ? { ...m, qty: Math.min(20, m.qty + 1) } : m)) : [...now, { name: it.name, size, price: priceAt(it, i), qty: 1 }]
     })
   }
@@ -438,7 +440,7 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
                 <ul className="combo-summary combo-more-list">
                   <li className="combo-sum-head"><b>{s('comboMoreHead')}</b></li>
                   {more.map((m, j) => (
-                    <li key={m.name + (m.size ?? '')}>
+                    <li key={m.name + (m.size ?? '') + (m.special ? '*' : '')}>
                       <span>{nameOf(m.name, lang)}{m.size && <small dir="ltr"> {m.size}</small>}</span>
                       <span className="combo-more-qty">
                         <button type="button" onClick={() => moreQty(j, -1)} aria-label={s('comboQtyLess')}>−</button>
@@ -451,6 +453,8 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
                 </ul>
               )}
               {!adding && <button type="button" className="combo-add combo-add-more" onClick={() => { setAdding(true); setNote(''); bodyRef.current?.scrollTo({ top: 0 }) }}>+ {s('comboAddMore')}</button>}
+              {/* the staff's Add to your order row (owner, 2026-12-21): not the items already in the combos or added from the menu */}
+              {!adding && lastAddIn('positive') && <LastAddRow taken={[...pickSteps.flatMap((x) => chosen(x.k, groups[x.i].g.id)), ...more.map((m) => m.name)]} onAdd={(p) => setMore((now) => (now.some((m) => m.name === p.it.name) ? now : [...now, { name: p.it.name, size: p.size, price: p.now, qty: 1, ...(p.now < p.was && { special: true }) }]))} />}
               {adding && (
                 <div className="combo-more">
                   <input className="combo-more-find" value={moreFind} onChange={(e) => setMoreFind(e.target.value)} placeholder={s('comboMoreFind')} aria-label={s('comboMoreFind')} />
