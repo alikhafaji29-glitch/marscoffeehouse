@@ -66,7 +66,7 @@ export const SLIDE_IDS: SlideId[] = ['positive', 'xmas', 'night']
 /** a slide's two cuts: tall for phones, wide for computers; one alone is used for both */
 export type SlideSet = { phone?: SlideMedia; wide?: SlideMedia }
 /** the site's sentences staff may reword (their keys in i18n.tsx); a language left empty keeps the site's own words */
-export const SITE_TEXTS = ['greatDay', 'xmasFreeDelivery', 'xmasShift', 'giftSocks'] as const
+export const SITE_TEXTS = ['greatDay', 'xmasFreeDelivery', 'xmasShift', 'giftSocks', 'lastAddTitle'] as const // lastAddTitle: the heading of the Picked for you row (2026-12-21)
 export type SiteText = (typeof SITE_TEXTS)[number]
 export interface Settings { reach: 'dashboard' | 'whatsapp'; whatsapp: string; delivery: boolean; pickup: boolean; lead?: number; cotd?: Cotd; events?: EventX[]; drivers?: Driver[]; paused?: boolean; pauseMsg?: L3; flavours?: FlavourDef[]; phone?: string; shops?: Shop[]; fees?: Partial<FeeSet>; xmas?: Partial<XmasSet>; home?: Partial<HomeSet>; shopItems?: string[]; lastAdd?: LastAddSet; slides?: Partial<Record<SlideId, SlideSet>>; texts?: Partial<Record<SiteText, L3>>; roles?: Partial<Record<StaffRole, Partial<Record<Right, boolean>>>> } // phone: the number customers call (owner, 2026-10-27; in the location-request WhatsApp message; also gets the 10-minute waiting-order alert, server: order-alert) // paused: no new orders, pauseMsg: the apology customers see (owner, 2026-10-26) // lead: minutes before a timed order's time that it moves from Later to Active (LEAD_MIN when missing)
 /** title / eyebrow: the Home section's heading and the small line above it (empty = the site's own words);

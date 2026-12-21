@@ -1,6 +1,7 @@
 import { nameOf, useMenuVersion } from '../menuAdmin'
 import { useLang } from '../i18n'
 import { lastAddItems } from '../lastAdd'
+import { siteText } from '../siteText'
 import type { LastAddPick } from '../lastAdd'
 import { ItemPic } from './MenuSection'
 import { useStaff } from '../staff/store'
@@ -13,9 +14,10 @@ export function LastAddRow({ taken, onAdd, edge }: { taken: string[]; onAdd: (p:
   useStaff(); useMenuVersion() // the row follows the branch's settings and the menu's stock as they change
   const more = lastAddItems().filter((x) => !taken.includes(x.it.name))
   if (!more.length) return null
+  const title = siteText('lastAddTitle', lang) // staff's own words for the heading, else "Picked for you"
   return (
-    <section className={'last-add' + (edge ? ' edge' : '')} aria-label={t('lastAddTitle')}>
-      <h3>{t('lastAddTitle')}</h3>
+    <section className={'last-add' + (edge ? ' edge' : '')} aria-label={title}>
+      <h3>{title}</h3>
       <ul>
         {more.map((p) => (
           <li key={p.it.name}>
