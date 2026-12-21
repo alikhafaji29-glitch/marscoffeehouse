@@ -2497,7 +2497,6 @@ body.xmas-on .band-pill, body.xmas-on .header-order-in { display: none; }
 .last-add-price { font-size: 0.85rem; font-variant-numeric: tabular-nums; color: #203469; }
 .last-add-price s { color: rgba(32, 52, 105, 0.5); margin-inline-end: 0.15rem; }
 .last-add-price small { font-size: 0.7em; color: rgba(32, 52, 105, 0.5); }
-.last-add-off { font-size: 0.75rem; font-weight: 600; color: #c8102e; }
 .last-add-btn { margin-top: auto; border: 0; border-radius: 999px; padding: 0.4rem 0.6rem; font: inherit; font-size: 0.8rem; font-weight: 600; color: #fff; background: #203469; cursor: pointer; }
 .last-add.edge { max-width: calc(100% + 2.4rem); margin: 0 -1.2rem; }
 .last-add:not(.edge) h3 { margin-inline: 0; }

@@ -22,7 +22,6 @@ export function LastAddRow({ taken, onAdd, edge }: { taken: string[]; onAdd: (p:
             <span className="last-add-pic" aria-hidden="true"><ItemPic name={p.it.name} size={56} /></span>
             <span className="last-add-name">{nameOf(p.it.name, lang)}{p.size && <small dir="ltr"> {p.size}</small>}</span>
             <span className="last-add-price" dir="ltr">{p.now < p.was && <s>{p.was.toLocaleString('en-US')}</s>} <b>{p.now.toLocaleString('en-US')}</b> <small>IQD</small></span>
-            {p.now < p.was && <span className="last-add-off">{t('lastAddOff').replace('{n}', String(Math.round((1 - p.now / p.was) * 100)))}</span>}
             <button type="button" className="last-add-btn" aria-label={`${t('lastAddAdd')}: ${nameOf(p.it.name, lang)}`} onClick={() => onAdd(p)}>+ {t('lastAddAdd')}</button>
           </li>
         ))}
