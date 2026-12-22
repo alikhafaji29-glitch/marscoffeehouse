@@ -104,7 +104,8 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
           </ul>
         ) : <p className="d-empty">{s('fbNone')}</p>}
       </Card>
-      <SurveyCard answers={survey} />
+      {/* the survey runs on the test copy only (App.tsx), so its card stays off the live dashboard too (2026-12-22) */}
+      {!/(^|\.)marscoffeehouse\.com$/.test(location.hostname) && <SurveyCard answers={survey} />}
     </>
   )
 }

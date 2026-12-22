@@ -30,9 +30,9 @@ export interface ReceiptText {
 
 /** an order line with its size as a letter (owner, 2026-12-22: "when the customer selects size as 12 oz or 14 oz or 16 oz,
  *  in the printed receipt type it as S and M for the staff to easily recognise it"): the item's first size is S, its
- *  second M, a third L. Only a bracket that is one of that item's own sizes changes, so "Turkey Sandwich (Lightly
+ *  second M (only S and M: owner, 2026-12-22). Only a bracket that is one of that item's own sizes changes, so "Turkey Sandwich (Lightly
  *  Spiced)" and a one-size item stay as they are; so does a line whose item is no longer on the menu. */
-const LETTERS = ['S', 'M', 'L']
+const LETTERS = ['S', 'M']
 export function sizeLetter(line: string): string {
   for (const m of line.matchAll(/ \(([^()]+)\)/g)) {
     const name = line.slice(0, m.index)
