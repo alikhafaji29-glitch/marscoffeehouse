@@ -7,6 +7,8 @@ import { ALL_ITEMS } from '../menu'
  * The order receipt for the counter's receipt printer (owner, 2026-10-23: "print the receipt of the order as soon as
  * the order arrives"). Laid out for 80 mm paper (it also prints fine on A4): logo, branch, number and time, how the
  * order is fulfilled, the customer, the lines (combos grouped), the note, the address, the total and how it is paid. (No "location shared" line: owner, 2026-10-24.)
+ * Since 2026-12-22 (staff's video beside the till's own receipt: the thin serif print was faint and hard to read) it is set in
+ * a heavy sans-serif, larger, with solid rules and the logo in solid black; the item lines are the largest text after the number.
  * It is printed from a hidden frame so the dashboard itself never changes. A browser shows its print window each
  * time; to print without it, the counter's Chrome is started with --kiosk-printing (see HANDOFF).
  */
@@ -49,13 +51,13 @@ export function receiptHtml(o: Order, L: ReceiptText): string {
   return `<!doctype html><html dir="${L.dir}"><head><meta charset="utf-8"><title>#${esc(o.id)}</title><style>
 @page { size: 80mm auto; margin: 4mm; }
 * { box-sizing: border-box; }
-body { margin: 0; width: 72mm; font: 13px/1.35 'Crimson Text', 'Cairo', 'Vazirmatn', Georgia, serif; color: #000; }
-.c { text-align: center; } img { display: block; width: 46mm; margin: 0 auto 2mm; }
-h1 { font-size: 22px; margin: 2mm 0 0; letter-spacing: 0.5px; } .big { font-size: 15px; font-weight: 700; }
-hr { border: 0; border-top: 1px dashed #000; margin: 2.5mm 0; }
-p { margin: 0.6mm 0; } ul { margin: 0.5mm 0 1.5mm; padding-inline-start: 4mm; } li { margin: 0.4mm 0; }
-.combo { font-weight: 700; margin-top: 1.5mm; } .note { border: 1px solid #000; padding: 1.5mm 2mm; margin-top: 2mm; }
-.total { font-size: 17px; font-weight: 700; } .ltr { direction: ltr; unicode-bidi: embed; }
+body { margin: 0; width: 72mm; font: 600 15px/1.35 Arial, 'Segoe UI', 'Cairo', 'Vazirmatn', Tahoma, sans-serif; color: #000; }
+.c { text-align: center; } img { display: block; width: 46mm; margin: 0 auto 2mm; filter: brightness(0); }
+h1 { font-size: 26px; font-weight: 800; margin: 2mm 0 0; letter-spacing: 0.5px; } .big { font-size: 19px; font-weight: 800; }
+hr { border: 0; border-top: 2px solid #000; margin: 2.5mm 0; }
+p { margin: 0.8mm 0; } ul { margin: 0.5mm 0 1.5mm; padding-inline-start: 5mm; } li { margin: 1.2mm 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.combo { font-size: 16px; font-weight: 800; margin-top: 1.5mm; } .note { border: 2px solid #000; padding: 1.5mm 2mm; margin-top: 2mm; font-size: 16px; }
+.total { font-size: 24px; font-weight: 800; } .ltr { direction: ltr; unicode-bidi: embed; }
 </style></head><body>
 <div class="c"><img src="${location.origin}/assets/logo.png" alt=""><p>${esc(L.branch)}</p>
 <h1 class="ltr">#${esc(o.id)}</h1><p>${esc(L.when)}</p></div>
