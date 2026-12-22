@@ -46,6 +46,7 @@ export interface Order {
   courier?: string // the delivery company that took it (2026-10-28): set when staff send it to one, or chosen on the card
   giftTo?: string // a drink sent to a friend: their number (delivery goes to them, the sender paid)
   branch?: string // the branch picked on the Order screen (staff/store.ts); missing = the first branch
+  linePrices?: Record<string, number> // each line's amount, by the line's text, for the printed receipt (2026-12-22); a line staff added later has none
   serviceFee?: number // Erbil delivery orders: a 500 IQD service fee, already in the total (2026-12-11)
   deliveryFeeDue?: boolean // Christmas Collection items under 6,000 IQD on a Kirkuk delivery order: the usual delivery fee is added (2026-12-08)
   freeDelivery?: boolean // Kirkuk's Christmas Collection: 6,000 IQD or more of it on a delivery order (christmas.ts, 2026-12-08)
@@ -306,13 +307,13 @@ const saveGuest = () => {
 }
 /** A combo order, or the cart's order from a customer who is not signed in (owner, 2026-10-22): on the signed-in account when
  *  there is one (points are earned), otherwise as a guest order (name + phone). Cash on delivery / at pickup. */
-export function placeOfferOrder(o: { total: number; items: string[]; name: string; phone: string; address?: string; location?: GeoPoint; offer?: NonNullable<Order['offer']>; note?: string; arriveAt?: number; freeDelivery?: boolean; deliveryFeeDue?: boolean; serviceFee?: number }): PayResult {
+export function placeOfferOrder(o: { total: number; items: string[]; name: string; phone: string; address?: string; location?: GeoPoint; offer?: NonNullable<Order['offer']>; note?: string; arriveAt?: number; freeDelivery?: boolean; deliveryFeeDue?: boolean; serviceFee?: number; linePrices?: Record<string, number> }): PayResult {
   // address undefined = pickup; a delivery may carry a typed address, a shared pin, or both
   const delivery: Delivery | undefined = o.address !== undefined ? { phone: o.phone, address: o.address, location: o.location } : undefined
   const customer = { name: o.name, phone: o.phone }
-  if (account && session) return placeOrder(o.total, o.items, 'pickup', delivery, undefined, { ...(o.offer && { offer: o.offer }), customer, ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }), ...(o.serviceFee && { serviceFee: o.serviceFee }) })
+  if (account && session) return placeOrder(o.total, o.items, 'pickup', delivery, undefined, { ...(o.offer && { offer: o.offer }), customer, ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }), ...(o.serviceFee && { serviceFee: o.serviceFee }), ...(o.linePrices && { linePrices: o.linePrices }) })
   const orderId = 'M' + Date.now().toString().slice(-6)
-  guest = [{ id: orderId, at: Date.now(), total: o.total, items: o.items, points: 0, pay: 'pickup', status: 'received', history: [{ stage: 'received', at: Date.now() }], customer, fulfil: delivery ? 'delivery' : 'pickup', delivery, branch: customerBranch(), ...(o.offer && { offer: o.offer }), ...(clerkUserId() && { clerk: clerkUserId()! }), uid: newUid(), ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }), ...(o.serviceFee && { serviceFee: o.serviceFee }) }, ...guest]
+  guest = [{ id: orderId, at: Date.now(), total: o.total, items: o.items, points: 0, pay: 'pickup', status: 'received', history: [{ stage: 'received', at: Date.now() }], customer, fulfil: delivery ? 'delivery' : 'pickup', delivery, branch: customerBranch(), ...(o.offer && { offer: o.offer }), ...(clerkUserId() && { clerk: clerkUserId()! }), uid: newUid(), ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }), ...(o.serviceFee && { serviceFee: o.serviceFee }), ...(o.linePrices && { linePrices: o.linePrices }) }, ...guest]
   saveGuest()
   onPlaced?.()
   return { ok: true, points: 0, reward: false, orderId }

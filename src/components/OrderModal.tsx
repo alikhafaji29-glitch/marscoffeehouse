@@ -91,7 +91,10 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
     ? `https://wa.me/${set.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent([`Mars CoffeeHouse · #${placed.id}`, ...placed.items, ...(placed.serviceFee ? [s('inclFee', { n: iqd(placed.serviceFee) })] : []), `${iqd(placed.total)} IQD`, ...(placed.freeDelivery ? [(feesFor(placed.branch).freeScope === 'all' ? withFrom(t('freeDelLine'), feesFor(placed.branch).freeFrom) : t('xmasFreeLine'))] : placed.deliveryFeeDue ? [t('xmasFeeLine')] : []), ...(placed.delivery ? [`${t('getDelivery')}: ${placed.delivery.address} · ${placed.delivery.phone}`, placed.delivery.location ? mapsLink(placed.delivery.location) : ''].filter(Boolean) : [t('getPickup'), ...(placed.arriveAt ? [s('arriveAt', { t: timeText(placed.arriveAt) })] : [])]), ...(placed.note ? [`${t('orderNote')}: ${placed.note}`] : [])].join('\n'))}`
     : ''
 
-  const itemLines = () => lines.map((l) => `${l.name}${l.size ? ` (${l.size})` : ''}${l.opts?.length ? ` · ${l.opts.join(', ')}` : ''} ×${l.qty}`)
+  const lineText = (l: (typeof lines)[number]) => `${l.name}${l.size ? ` (${l.size})` : ''}${l.opts?.length ? ` · ${l.opts.join(', ')}` : ''} ×${l.qty}`
+  const itemLines = () => lines.map(lineText)
+  // each line's amount, for the printed receipt
+  const linePrices = () => Object.fromEntries(lines.map((l) => [lineText(l), l.price * l.qty]))
   /** the delivery details when delivering; null when something is missing (a note is shown) */
   const details = (): Delivery | undefined | null => {
     if (!check()) return null
@@ -101,7 +104,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const payWallet = () => {
     unlockAudio() // this tap lets the order's status sounds play later
     const d = details(); if (d === null) return
-    const res = payFromWallet(grand, itemLines(), d, staffNote.trim() || undefined, d ? undefined : arriveAt, d ? delivFlag : svc ? { serviceFee: svc } : undefined)
+    const res = payFromWallet(grand, itemLines(), d, staffNote.trim() || undefined, d ? undefined : arriveAt, { ...(d ? delivFlag : svc ? { serviceFee: svc } : {}), linePrices: linePrices() })
     if (!res.ok) { setNote(t('notEnough')); return }
     clear()
     setPaid(res)
@@ -111,13 +114,13 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
     const d = details(); if (d === null) return
     if (guestMode) {
       saveContact({ name: name.trim(), phone: localPhone(phone), ...(d && { address: d.address }) })
-      const res = placeOfferOrder({ total: grand, items: itemLines(), name: name.trim(), phone: localPhone(phone), address: d ? d.address : undefined, location: d?.location, note: staffNote.trim() || undefined, arriveAt: d ? undefined : arriveAt, freeDelivery: !!d && freeDel, deliveryFeeDue: !!d && feeDue, serviceFee: svc })
+      const res = placeOfferOrder({ total: grand, items: itemLines(), name: name.trim(), phone: localPhone(phone), address: d ? d.address : undefined, location: d?.location, note: staffNote.trim() || undefined, arriveAt: d ? undefined : arriveAt, freeDelivery: !!d && freeDel, deliveryFeeDue: !!d && feeDue, serviceFee: svc, linePrices: linePrices() })
       if (!res.ok) return
       clear()
       setPaid(res)
       return
     }
-    const res = payAtPickup(grand, itemLines(), d, staffNote.trim() || undefined, d ? undefined : arriveAt, d ? delivFlag : svc ? { serviceFee: svc } : undefined)
+    const res = payAtPickup(grand, itemLines(), d, staffNote.trim() || undefined, d ? undefined : arriveAt, { ...(d ? delivFlag : svc ? { serviceFee: svc } : {}), linePrices: linePrices() })
     if (!res.ok) return
     clear()
     setPaid(res)

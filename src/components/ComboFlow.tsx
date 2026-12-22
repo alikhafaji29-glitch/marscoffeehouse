@@ -232,6 +232,12 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
   // a bigger size (owner, 2026-12-06): each size up adds the offer's sizeUp (18 oz on a 14 oz default = +1,000)
   const up = offer.sizes ? offer.sizeUp ?? 0 : 0
   const sizeCost = !up ? 0 : pickSteps.reduce((n, x) => n + chosen(x.k, groups[x.i].g.id).reduce((m, name) => { const it = ALL.find((i) => i.name === name); return m + (it?.sizes ? (sizes[kk(x.k, name)] ?? 0) * up : 0) }, 0), 0)
+  // each line's amount for the printed receipt: a combo pick carries only what it adds to the combo price (its
+  // choices, a bigger size); an item added from the menu carries its own price
+  const linePrices = () => Object.fromEntries([
+    ...pickSteps.flatMap((x) => chosen(x.k, groups[x.i].g.id).map((n) => { const it = ALL.find((i) => i.name === n); const o = it && optsOf(x.k, it); return [lineOf(x.k, n), (o ? extras(o.picks, o.groups) : 0) + (it?.sizes ? (sizes[kk(x.k, n)] ?? 0) * up : 0)] as const })).filter(([, p]) => p > 0),
+    ...more.map((m) => [`${m.name}${m.size ? ` (${m.size})` : ''}${m.special ? ` · ${LAST_ADD_OPT}` : ''} ×${m.qty}`, m.price * m.qty] as const),
+  ])
   const total = offer.price * count + extraCost + sizeCost + moreCost + fee // the service fee is per order, not per combo
   const setCountTo = (n: number) => {
     const c = Math.min(MAX_COMBOS, Math.max(1, n))
@@ -311,7 +317,7 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
     if (delivery && !location && address.trim().length < 5) miss.push('where')
     if (miss.length) { setMissing(miss); setMissOpen(true); return }
     const arrive = live && !delivery ? arriveAt : 0 // a pre-order's pickup time is its chosen time
-    const res = placeOfferOrder({ total, items: lines, name: nm, phone: localPhone(phone), address: delivery ? address.trim() : undefined, location: delivery && location ? location : undefined, offer: { name: offer.name.en, price: offer.price, count: count > 1 ? count : undefined, fee: fee || undefined, pre: !live || undefined, wantAt: !live ? wantAt : undefined }, note: staffNote.trim() || undefined, arriveAt: arrive || undefined })
+    const res = placeOfferOrder({ total, items: lines, linePrices: linePrices(), name: nm, phone: localPhone(phone), address: delivery ? address.trim() : undefined, location: delivery && location ? location : undefined, offer: { name: offer.name.en, price: offer.price, count: count > 1 ? count : undefined, fee: fee || undefined, pre: !live || undefined, wantAt: !live ? wantAt : undefined }, note: staffNote.trim() || undefined, arriveAt: arrive || undefined })
     if (!res.ok) return
     saveContact({ name: nm, phone: localPhone(phone), address: address.trim() })
     setPlacedId(res.orderId)

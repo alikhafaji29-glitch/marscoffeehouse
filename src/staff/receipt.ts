@@ -47,7 +47,12 @@ const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function receiptHtml(o: Order, L: ReceiptText): string {
   const phone = localPhone(o.delivery?.phone ?? o.customer?.phone ?? '')
   const gs = groupLines(o.items)
-  const lines = gs.map((g) => `${g.combo ? `<p class="combo">${esc(L.combo(g.combo))}</p>` : L.more && gs.some((x) => x.combo) ? `<p class="combo">${esc(L.more)}</p>` : ''}<ul>${g.lines.map((x) => `<li>${esc(sizeLetter(x))}</li>`).join('')}</ul>`).join('')
+  // one block per item with its amount at the end of the line (owner, 2026-12-22: "separate each item, type each one's
+  // price"); a combo's own price stands on its heading line, and its picks show only what they add to it
+  const priceOf: Record<string, number> = Object.fromEntries(Object.entries(o.linePrices ?? {}).map(([k, v]) => [k.replace(/ · Combo \d+( ×\d+)$/, '$1'), v]))
+  const row = (x: string, plus = false) => { const p = priceOf[x]; return `<div class="it"><span>${esc(sizeLetter(x))}</span>${p ? `<b class="ltr">${plus ? '+' : ''}${iqd(p)}</b>` : ''}</div>` }
+  const offerRow = o.offer ? `<div class="it"><span>${esc(o.offer.name)} ×${o.offer.count ?? 1}</span><b class="ltr">${iqd(o.offer.price * (o.offer.count ?? 1))}</b></div>` : ''
+  const lines = offerRow + gs.map((g) => `${g.combo ? `<p class="combo">${esc(L.combo(g.combo))}</p>` : L.more && gs.some((x) => x.combo) ? `<p class="combo">${esc(L.more)}</p>` : ''}${g.lines.map((x) => row(x, !!g.combo || (!!o.offer && gs.length === 1))).join('')}`).join('')
   return `<!doctype html><html dir="${L.dir}"><head><meta charset="utf-8"><title>#${esc(o.id)}</title><style>
 @page { size: 80mm auto; margin: 4mm; }
 * { box-sizing: border-box; }
@@ -55,7 +60,9 @@ body { margin: 0; width: 72mm; font: 600 15px/1.35 Arial, 'Segoe UI', 'Cairo', '
 .c { text-align: center; } img { display: block; width: 46mm; margin: 0 auto 2mm; filter: brightness(0); }
 h1 { font-size: 26px; font-weight: 800; margin: 2mm 0 0; letter-spacing: 0.5px; } .big { font-size: 19px; font-weight: 800; }
 hr { border: 0; border-top: 2px solid #000; margin: 2.5mm 0; }
-p { margin: 0.8mm 0; } ul { margin: 0.5mm 0 1.5mm; padding-inline-start: 5mm; } li { margin: 1.2mm 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+p { margin: 0.8mm 0; }
+.it { display: flex; justify-content: space-between; align-items: flex-start; gap: 3mm; padding: 1.8mm 0; border-bottom: 1px dashed #000; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.it:last-of-type { border-bottom: 0; } .it b { white-space: nowrap; font-weight: 800; }
 .combo { font-size: 16px; font-weight: 800; margin-top: 1.5mm; } .note { border: 2px solid #000; padding: 1.5mm 2mm; margin-top: 2mm; font-size: 16px; }
 .total { font-size: 24px; font-weight: 800; } .ltr { direction: ltr; unicode-bidi: embed; }
 </style></head><body>
