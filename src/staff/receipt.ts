@@ -1,6 +1,7 @@
 import { iqd, localPhone } from '../account'
 import type { Order } from '../account'
 import { groupLines } from '../orders'
+import { ALL_ITEMS } from '../menu'
 
 /*
  * The order receipt for the counter's receipt printer (owner, 2026-10-23: "print the receipt of the order as soon as
@@ -25,12 +26,26 @@ export interface ReceiptText {
   thanks: string
 }
 
+/** an order line with its size as a letter (owner, 2026-12-22: "when the customer selects size as 12 oz or 14 oz or 16 oz,
+ *  in the printed receipt type it as S and M for the staff to easily recognise it"): the item's first size is S, its
+ *  second M, a third L. Only a bracket that is one of that item's own sizes changes, so "Turkey Sandwich (Lightly
+ *  Spiced)" and a one-size item stay as they are; so does a line whose item is no longer on the menu. */
+const LETTERS = ['S', 'M', 'L']
+export function sizeLetter(line: string): string {
+  for (const m of line.matchAll(/ \(([^()]+)\)/g)) {
+    const name = line.slice(0, m.index)
+    const i = ALL_ITEMS.find((x) => x.name === name && (x.sizes?.length ?? 0) > 1)?.sizes?.indexOf(m[1]) ?? -1
+    if (i >= 0 && LETTERS[i]) return `${name} (${LETTERS[i]})${line.slice(m.index! + m[0].length)}`
+  }
+  return line
+}
+
 const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 export function receiptHtml(o: Order, L: ReceiptText): string {
   const phone = localPhone(o.delivery?.phone ?? o.customer?.phone ?? '')
   const gs = groupLines(o.items)
-  const lines = gs.map((g) => `${g.combo ? `<p class="combo">${esc(L.combo(g.combo))}</p>` : L.more && gs.some((x) => x.combo) ? `<p class="combo">${esc(L.more)}</p>` : ''}<ul>${g.lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')
+  const lines = gs.map((g) => `${g.combo ? `<p class="combo">${esc(L.combo(g.combo))}</p>` : L.more && gs.some((x) => x.combo) ? `<p class="combo">${esc(L.more)}</p>` : ''}<ul>${g.lines.map((x) => `<li>${esc(sizeLetter(x))}</li>`).join('')}</ul>`).join('')
   return `<!doctype html><html dir="${L.dir}"><head><meta charset="utf-8"><title>#${esc(o.id)}</title><style>
 @page { size: 80mm auto; margin: 4mm; }
 * { box-sizing: border-box; }
