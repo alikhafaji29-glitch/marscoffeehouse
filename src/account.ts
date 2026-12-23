@@ -195,7 +195,8 @@ export function topUp(amount: number) {
   })
 }
 
-export type PayResult = { ok: boolean; points: number; reward: boolean; orderId: string }
+/** `uid` is the order's lasting identity: its number (`orderId`) can be changed by the database (orders_code_unique) */
+export type PayResult = { ok: boolean; points: number; reward: boolean; orderId: string; uid?: string }
 /** Pay an order from the wallet; earns points and turns every REWARD_AT points into a free-drink reward. */
 export function payFromWallet(total: number, items: string[], delivery?: Delivery, note?: string, arriveAt?: number, extra?: Partial<Order>): PayResult {
   if (!account || account.balance < total) return { ok: false, points: 0, reward: false, orderId: '' }
@@ -210,6 +211,7 @@ function placeOrder(total: number, items: string[], pay: 'wallet' | 'pickup', de
   const points = Math.floor(total / 1000) * POINTS_PER_1000
   let reward = false
   const orderId = 'M' + Date.now().toString().slice(-6)
+  const ouid = newUid()
   mutate((a) => {
     if (pay === 'wallet') a.balance -= total
     a.points += points
@@ -219,12 +221,12 @@ function placeOrder(total: number, items: string[], pay: 'wallet' | 'pickup', de
       a.rewards.unshift({ id: uid(), code: code(), createdAt: Date.now(), used: false })
       reward = true
     }
-    a.orders.unshift({ id: orderId, at: Date.now(), total, items, points, pay, status: 'received', history: [{ stage: 'received', at: Date.now() }], customer: { name: a.name, phone: a.phone }, fulfil: delivery ? 'delivery' : 'pickup', delivery, giftTo, branch: customerBranch(), uid: newUid(), ...extra })
+    a.orders.unshift({ id: orderId, at: Date.now(), total, items, points, pay, status: 'received', history: [{ stage: 'received', at: Date.now() }], customer: { name: a.name, phone: a.phone }, fulfil: delivery ? 'delivery' : 'pickup', delivery, giftTo, branch: customerBranch(), ...extra, uid: ouid })
     if (delivery && !giftTo) a.address = delivery.address
     if (pay === 'wallet') a.txns.unshift({ id: uid(), kind: 'order', amount: -total, note: `order ${orderId}`, at: Date.now() })
   })
   onPlaced?.()
-  return { ok: true, points, reward, orderId }
+  return { ok: true, points, reward, orderId, uid: ouid }
 }
 /** DEMO (no backend): the same customer's earlier pins at this order's branch, newest first, 5 at most (2026-10-27) */
 const last9 = (p?: string) => (p ?? '').replace(/\D/g, '').slice(-9)
@@ -316,7 +318,7 @@ export function placeOfferOrder(o: { total: number; items: string[]; name: strin
   guest = [{ id: orderId, at: Date.now(), total: o.total, items: o.items, points: 0, pay: 'pickup', status: 'received', history: [{ stage: 'received', at: Date.now() }], customer, fulfil: delivery ? 'delivery' : 'pickup', delivery, branch: customerBranch(), ...(o.offer && { offer: o.offer }), ...(clerkUserId() && { clerk: clerkUserId()! }), uid: newUid(), ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }), ...(o.serviceFee && { serviceFee: o.serviceFee }), ...(o.linePrices && { linePrices: o.linePrices }) }, ...guest]
   saveGuest()
   onPlaced?.()
-  return { ok: true, points: 0, reward: false, orderId }
+  return { ok: true, points: 0, reward: false, orderId, uid: guest[0]?.uid }
 }
 const CONTACT = 'mars-guest' // the name / number / address typed last time, for the next order (combo or cart)
 export const savedContact = (): { name?: string; phone?: string; address?: string } => { try { return JSON.parse(localStorage.getItem(CONTACT) || '{}') } catch { return {} } }

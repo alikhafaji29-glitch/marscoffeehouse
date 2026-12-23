@@ -39,7 +39,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const a = useAccount()
   const [note, setNote] = useState('')
   const [staffNote, setStaffNote] = useState('') // the customer's note for the café
-  const [paid, setPaid] = useState<{ orderId: string; points: number; reward: boolean } | null>(null)
+  const [paid, setPaid] = useState<{ orderId: string; uid?: string; points: number; reward: boolean } | null>(null)
   // Delivery first when the branch delivers (owner, 2026-10-24: customers thought ordering defaulted to pickup)
   const [how, setHow] = useState<'pickup' | 'delivery'>(set.delivery ? 'delivery' : 'pickup')
   const [phone, setPhone] = useState(() => a?.phone ?? savedContact().phone ?? '')
@@ -70,7 +70,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   }
   useEffect(() => { if (pickupOnly && how !== 'pickup') setHow('pickup') }, [pickupOnly, how])
   const canWallet = !!a && total > 0
-  const placed = paid ? mine.find((o) => o.id === paid.orderId) : undefined
+  const placed = paid ? mine.find((o) => (paid.uid ? o.uid === paid.uid : o.id === paid.orderId)) : undefined // by its identity: the number can change
   // Erbil (owner, 2026-12-11: "500 service fee always, if the order is under 6000 add delivery fee, if exceeds 6000 only
   // service fee without delivery fee"): every order pays the service fee; a delivery of 6,000 IQD or more (the items,
   // before the fee) is delivered free, under that the usual delivery fee is added. Kirkuk keeps the Christmas rule.
