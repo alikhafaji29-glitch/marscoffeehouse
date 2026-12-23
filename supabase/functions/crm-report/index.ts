@@ -13,6 +13,9 @@
 // ?agent=1 (owner, 2026-12-23: "i want the scheduled tasks to be agentic"): before the PDFs are drawn, the AI analyst
 // (agent.ts) looks through each branch's figures and orders and writes the first page, "What stands out" and "What to
 // do". Both branches are worked on at the same time. If it fails for any reason the report goes out with its tables only.
+// The analyst is called only when something needs a look (owner's side, 2026-12-24: "make the ai tasks only when
+// something is odd or required to look at"): see odd() below. Otherwise the PDF says nothing unusual stood out and has
+// its tables only, at no AI cost. ?agent=always calls it whatever the figures say (previews).
 // ?kind=evening (owner's side, 2026-12-23: "add new task to see evening orders, that will be sent on 1:00 am next day"):
 // the 8 hours up to now, so sent at 1:00 am it covers 5:00 pm to 1:00 am, the hours the daily report leaves out;
 // compared with the same hours a week before. ?at= stands in for now here too.
@@ -29,6 +32,19 @@ const DAY = 24 * 3600 * 1000
 const FONT = 'https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/fonts/ttf/Vazirmatn-'
 const BRANCH: Record<string, string> = { erbil: 'Erbil', kirkuk: 'Kirkuk' }
 const TEMPLATE = 'mars_period_report'
+
+/** why the AI analyst should look at this period; empty = nothing unusual. The thresholds were set against 14 days of
+ *  both branches' figures (10 to 23 Dec 2026), where they call the analyst on a little under half of the daily runs. */
+function odd(kind: string, d: Crm, note: string, cancelled: number): string[] {
+  const why: string[] = [], c = d.customers, diff = Math.abs(c.all - c.prev.all)
+  if (note.trim()) why.push('a manager left a note on the dashboard')
+  if (kind === 'weekly') why.push('it is the weekly report')
+  if (d.ratings.low > 0 || d.comments.some((x) => x[1] !== 'cancelled')) why.push('a customer left a low rating or a comment')
+  if (diff >= 10 && diff >= 0.4 * Math.max(c.prev.all, 1)) why.push(`customers who ordered went from ${c.prev.all} to ${c.all}`)
+  if (d.quiet.newlyAll >= 3 && d.quiet.newlyAll >= 0.04 * d.quiet.regulars) why.push(`${d.quiet.newlyAll} of ${d.quiet.regulars} regulars went quiet`)
+  if (cancelled >= 8) why.push(`${cancelled} orders were cancelled`)
+  return why
+}
 
 const iqd = (n: number) => Math.round(n).toLocaleString('en-US')
 const intl = (to: string) => { let n = to.replace(/\D/g, ''); if (n.startsWith('00')) n = n.slice(2); if (n.startsWith('0')) n = '964' + n.slice(1); return n }
@@ -70,30 +86,35 @@ Deno.serve(async (req: Request) => {
   const { data: cfgs } = await db.from('branch_config').select('branch,settings')
   const out: unknown[] = []
   const at = (t: number) => new Date(t - IRAQ).toISOString()
-  const agent = url.searchParams.get('agent') === '1'
+  const always = url.searchParams.get('agent') === 'always'
+  const agent = always || url.searchParams.get('agent') === '1'
   const todayIs = nowIraq.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   // the manager's standing note for the analyst, written on the dashboard's Customers page (table crm_notes)
   const { data: notes } = agent ? await db.from('crm_notes').select('branch,note') : { data: null }
   // the figures of both branches first, then (with ?agent=1) the AI analyst on both at once
   const got = await Promise.all(['erbil', 'kirkuk'].map(async (branch) => {
     const { data, error } = await db.rpc('crm_report', { p_branch: branch, p_from: at(from), p_to: at(end), p_prev_from: at(prevFrom) })
-    if (error || !data) return { branch, d: null, error: error?.message ?? 'no figures', run: null as AgentRun | null, ai: null as Ai | null }
+    if (error || !data) return { branch, d: null, error: error?.message ?? 'no figures', run: null as AgentRun | null, ai: null as Ai | null, why: null as string[] | null }
     const d = data as Crm
-    if (!agent) return { branch, d, error: null, run: null as AgentRun | null, ai: null as Ai | null }
+    if (!agent) return { branch, d, error: null, run: null as AgentRun | null, ai: null as Ai | null, why: null as string[] | null }
+    const note = ((notes ?? []) as { branch: string; note: string }[]).find((n) => n.branch === branch)?.note ?? ''
+    const { data: sold } = await db.rpc('crm_breakdown', { p_branch: branch, p_from: at(from), p_to: at(end) })
+    const why = odd(kind, d, note, Number((sold as { cancelled?: { all?: number } } | null)?.cancelled?.all ?? 0))
+    if (!why.length && !always) return { branch, d, error: null, run: null as AgentRun | null, ai: null as Ai | null, why }
     const refs = new Refs()
-    const run = await brief(db, refs, { kind, branch, period, before, today: todayIs, from, end, prevFrom, d, note: ((notes ?? []) as { branch: string; note: string }[]).find((n) => n.branch === branch)?.note ?? '' })
+    const run = await brief(db, refs, { kind, branch, period, before, today: todayIs, from, end, prevFrom, d, note, why })
     const b = run.briefing
     const ai: Ai | null = b && { headline: refs.print(b.headline), findings: b.findings.map((f) => ({ title: refs.print(f.title), detail: refs.print(f.detail) })), actions: b.actions.map((x) => ({ what: refs.print(x.what), why: refs.print(x.why) })), noted: run.noted }
-    return { branch, d, error: null, run, ai }
+    return { branch, d, error: null, run, ai, why }
   }))
   for (const g of got) {
     const branch = g.branch
     if (!g.d) { out.push({ branch, error: g.error }); continue }
     const d = g.d
     // what the analyst did, for the answer of a test run: never its words about customers (those are in the PDF only)
-    const ran = g.run && { ai: { written: !!g.ai, noted: g.run.noted, ...(g.run.reason && { reason: g.run.reason }), turns: g.run.turns, lookups: g.run.lookups, seconds: g.run.seconds, tokens: g.run.tokens, usd: g.run.usd } }
+    const ran = !g.run ? g.why && { ai: { written: false, skipped: 'nothing unusual' } } : { ai: { why: g.why, written: !!g.ai, noted: g.run.noted, ...(g.run.reason && { reason: g.run.reason }), turns: g.run.turns, lookups: g.run.lookups, seconds: g.run.seconds, tokens: g.run.tokens, usd: g.run.usd } }
     const phone = (((cfgs ?? []).find((c) => c.branch === branch)?.settings ?? {}) as { phone?: string }).phone ?? ''
-    const pdf = await buildCrm({ kind, branch: BRANCH[branch], period, phone, made, before, d, ai: g.ai, footer: `Mars CoffeeHouse · ${BRANCH[branch]} · Customers report, ${kind} · ${period}` }, [reg, bold])
+    const pdf = await buildCrm({ kind, branch: BRANCH[branch], period, phone, made, before, d, ai: g.ai, calm: !!g.why && !g.run, footer: `Mars CoffeeHouse · ${BRANCH[branch]} · Customers report, ${kind} · ${period}` }, [reg, bold])
     const sum = { branch, period, customers: d.customers, quiet: { regulars: d.quiet.regulars, all: d.quiet.all, newly: d.quiet.newlyAll }, cameBack: d.wonAll, ratings: d.ratings, comments: d.comments.length }
     const file = `Mars ${kind} customers report ${BRANCH[branch]} ${iso(from)}.pdf`
     if (preview) {

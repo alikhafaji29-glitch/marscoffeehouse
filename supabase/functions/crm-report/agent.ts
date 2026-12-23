@@ -21,7 +21,7 @@ const PRICE = { in: 4, out: 20, read: 0.2, write: 5 } // USD per million tokens,
 
 export type Briefing = { headline: string; findings: { title: string; detail: string }[]; actions: { what: string; why: string }[] }
 export type AgentRun = { briefing: Briefing | null; noted: boolean; reason?: string; turns: number; lookups: string[]; seconds: number; tokens: { in: number; out: number; cached: number }; usd: number }
-type Ask = { kind: 'daily' | 'weekly' | 'evening'; branch: string; period: string; before: string; today: string; from: number; end: number; prevFrom: number; d: Crm; note: string }
+type Ask = { kind: 'daily' | 'weekly' | 'evening'; branch: string; period: string; before: string; today: string; from: number; end: number; prevFrom: number; d: Crm; note: string; why: string[] }
 
 /** customers by reference: Claude sees [C1], [C2]…; the report prints who that is */
 export class Refs {
@@ -166,7 +166,7 @@ In the lists, orders and spent are of this period, except in the two quiet lists
 
 <figures>
 ${JSON.stringify(view(a.d, refs, 40))}
-</figures>${note ? `\n\n<owner_notes>\n${note}\n</owner_notes>` : ''}
+</figures>${note ? `\n\n<owner_notes>\n${note}\n</owner_notes>` : ''}${a.why.length ? `\n\nThis page was asked for because: ${a.why.join('; ')}. Start there, then anything else that deserves it.` : ''}
 
 Look into what deserves it, then call write_briefing.`
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: first }]

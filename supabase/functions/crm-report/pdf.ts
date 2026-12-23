@@ -16,7 +16,7 @@ export type Crm = {
 }
 // the AI analyst's first page (agent.ts), customers already printed by name and number
 export type Ai = { headline: string; findings: { title: string; detail: string }[]; actions: { what: string; why: string }[]; noted?: boolean }
-export type Sheet = { kind: 'daily' | 'weekly' | 'evening'; branch: string; period: string; footer: string; phone: string; made: string; before: string; d: Crm; ai?: Ai | null }
+export type Sheet = { kind: 'daily' | 'weekly' | 'evening'; branch: string; period: string; footer: string; phone: string; made: string; before: string; d: Crm; ai?: Ai | null; calm?: boolean }
 
 const iqd = (n: number) => Math.round(n).toLocaleString('en-US')
 const change = (a: number, b: number) => (!a ? '-' : a === b ? '0%' : `${b > a ? '+' : ''}${Math.round(((b - a) / a) * 100)}%`)
@@ -130,6 +130,8 @@ export async function buildCrm(sh: Sheet, fonts: [Uint8Array, Uint8Array]) {
       sh.ai.actions.forEach((ac, i) => { need(34); text(`${i + 1}.`, M, y, { size: 9, f: bold, color: ORANGE }); para(ac.what, { f: bold, x: M + 14, after: 0 }); if (ac.why) para(ac.why, { color: MUTED, size: 8.5, x: M + 14, after: 5 }) })
     }
   }
+
+  if (sh.calm) { section('What stands out', 50); line('Nothing unusual in this period, so the AI assistant did not write a page.'); para('It writes one after a complaint, a sharp change in customers, many regulars going quiet, many cancelled orders, or a note on the dashboard.', { size: 7.8, color: MUTED }) }
 
   section('New and returning customers')
   note(`Compared with ${sh.before}. A customer is one phone number.`)
