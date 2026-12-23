@@ -45,13 +45,14 @@ export function CartModal({
   onCheckout: () => void
 }) {
   const { t, lang } = useLang()
-  const { lines, setQty, clear, total, basket, add } = useCart()
+  const { lines, setQty, clear, total, basket, add, removed } = useCart()
 
   return (
     <div className="modal-overlay sheet-overlay" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-name">{t(basket === 'gift' ? 'yourGift' : 'yourOrder')}</div>
 
+        {removed.length > 0 && <p className="cart-removed" role="status">{t('cartRemoved')} {removed.map((n) => nameOf(n, lang)).join(', ')}</p>}
         <div className="cart-lines">
           {lines.map((l) => {
             const key = lineKey(l)
@@ -80,7 +81,7 @@ export function CartModal({
         </div>
 
         {/* an item already in the basket is not offered again (owner, 2026-12-21), in any size or at any price */}
-        {basket === 'order' && lines.length > 0 && (lastAddIn('events') || !hasEventItem(lines.map((l) => l.name))) && <LastAddRow edge taken={lines.map((l) => l.name)} onAdd={(p) => add({ name: p.it.name, size: p.size, price: p.now, ...(p.now < p.was && { opts: [LAST_ADD_OPT] }) }, 1)} />}
+        {basket === 'order' && lines.length > 0 && (lastAddIn('events') || !hasEventItem(lines.map((l) => l.name))) && <LastAddRow edge taken={lines.map((l) => l.name)} onAdd={(p) => add({ name: p.it.name, size: p.size, price: p.now, base: p.now, ...(p.now < p.was && { opts: [LAST_ADD_OPT], deal: 'last' as const }) }, 1)} />}
 
         <div className="cart-total">
           <span>{t('total')}</span>

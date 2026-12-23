@@ -211,6 +211,8 @@ function apply() {
   listeners.forEach((fn) => fn())
 }
 
+/** this device holds the branch's real menu (always so without a backend): until then an item may only look missing */
+export const menuReady = () => !backendOn || read<unknown>(CACHE, null) !== null
 /** re-renders the caller whenever the menu changes (a price, the stock, the branch) */
 export function useMenuVersion(): number {
   return useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn) }, () => version)

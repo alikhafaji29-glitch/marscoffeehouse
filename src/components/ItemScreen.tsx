@@ -89,7 +89,7 @@ export function ItemScreen({ item, gift = false, deal, onClose, onAdded }: { ite
   })
   const confirm = (e: MouseEvent<HTMLButtonElement>) => {
     dropsFrom(e.currentTarget, '#80bfe9', 14, 1.1)
-    add({ name: item.name, size, price: unit, opts }, qty)
+    add({ name: item.name, size, price: unit, opts, base, ...(deal && { deal: 'cotd' as const }) }, qty)
     onClose()
     onAdded?.() // e.g. from New this season: straight on to checkout
   }

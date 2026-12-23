@@ -28,7 +28,7 @@ import { Flavours } from './Flavours'
 import { Warehouse } from './Warehouse'
 import { backendOn } from '../backend'
 import { staffSignIn, staffSignOut, useRemote, wakeRemote } from './remote'
-import { BRANCHES, branchName, roleCan, settingsFor, update, useStaff } from './store'
+import { BRANCHES, branchName, configSaveFailed, roleCan, settingsFor, update, useStaff } from './store'
 import type { BranchId, Right } from './store'
 import { useS } from './strings'
 import type { SKey } from './strings'
@@ -57,6 +57,13 @@ const MAIN: { id: string; key: SKey; icon: () => ReactNode }[] = [
   { id: 'warehouse', key: 'navWarehouse', icon: I.warehouse },
 ]
 const read = (k: string, fallback: string) => { try { return sessionStorage.getItem(k) ?? fallback } catch { return fallback } }
+
+const NEW_FOR = 5 * 60 * 1000
+// the orders this device printed by itself, kept across a reload so none prints twice
+const PRINTED = 'mars-staff-printed'
+const printedList = (): string[] => { try { const v = JSON.parse(localStorage.getItem(PRINTED) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
+const wasPrinted = (id: string) => printedList().includes(id)
+const markPrinted = (id: string) => { try { localStorage.setItem(PRINTED, JSON.stringify([id, ...printedList()].slice(0, 200))) } catch { /* ignore */ } }
 
 export function StaffScreen() {
   const { t, lang, setLang } = useLang()
@@ -122,9 +129,11 @@ export function StaffScreen() {
   const known = useRef<Set<string> | null>(null)
   useEffect(() => {
     const ids = new Set(all.map((o) => o.uid ?? o.id))
-    const fresh = known.current ? all.filter((o) => !known.current!.has(o.uid ?? o.id)) : []
+    // new = not seen before AND placed in the last few minutes: the list also fills when the page reloads, staff sign in,
+    // or an older day is read, and none of those orders is new (2026-12-23: a reload printed every open order again)
+    const fresh = known.current ? all.filter((o) => !known.current!.has(o.uid ?? o.id) && Date.now() - o.at < NEW_FOR) : []
     if (ok && sound && fresh.length) chime()
-    if (ok && autoPrint) fresh.filter((o) => (o.branch ?? BRANCHES[0].id) === data.branch && isActive(o)).forEach((o) => { void printReceipt(o, receipt(o)) })
+    if (ok && autoPrint) fresh.filter((o) => (o.branch ?? BRANCHES[0].id) === data.branch && isActive(o) && !wasPrinted(o.uid ?? o.id)).forEach((o) => { markPrinted(o.uid ?? o.id); void printReceipt(o, receipt(o)) })
     known.current = ids
   }, [all, ok, sound]) // eslint-disable-line react-hooks/exhaustive-deps
   // a chime when a customer's location arrives on WhatsApp after "Ask for location" (2026-10-28)
@@ -309,6 +318,7 @@ export function StaffScreen() {
             )}
             <h1>{title}<em className="d-pill navy">{branchName(data.branch)}</em><em className={'d-pill ' + (backendOn ? 'ok' : 'line')} title={backendOn ? remote.staff?.email : undefined}>{backendOn ? s('liveOn') : s('liveOff')}</em></h1>
             {backendOn && remote.error && <p className="d-error" role="alert">{s(remote.error === 'move' ? 'moveFailed' : 'staffConnErr')}</p>}
+            {backendOn && configSaveFailed() && <p className="d-error" role="alert">{s('settingsFailed')}</p>}
           </div>
         </header>
         {settingsFor(data.branch).paused && kind !== 'tools' && <p className="d-paused-banner" role="status">{barista && !can('tools') ? s('pausedBanner') : <button type="button" className="link-btn" onClick={() => go('tools')}>{s('pausedBanner')}</button>}</p>}

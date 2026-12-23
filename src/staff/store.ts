@@ -215,27 +215,67 @@ export function update(fn: (s: StaffData) => Partial<StaffData>) {
   save()
   // a branch's settings or offers changed here: send them to the database (only staff of that branch may)
   if (backendOn) for (const b of new Set([...Object.keys(before.settings), ...Object.keys(state.settings), ...Object.keys(before.offers), ...Object.keys(state.offers)])) {
-    if (JSON.stringify(before.settings[b]) !== JSON.stringify(state.settings[b]) || JSON.stringify(before.offers[b]) !== JSON.stringify(state.offers[b])) sendConfig(b)
+    const was = (before.settings[b] ?? {}) as unknown as Record<string, unknown>, now = (state.settings[b] ?? {}) as unknown as Record<string, unknown>
+    const keys = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now[k]))
+    const offers = JSON.stringify(before.offers[b]) !== JSON.stringify(state.offers[b])
+    if (keys.length || offers) sendConfig(b, keys, offers)
   }
 }
 
 /* ---- the branches' settings and offers in the database ---- */
+/* Only what changed here is sent (2026-12-23). A save used to send this device's whole copy of the branch's settings
+ * and offers, so a change another device made in the last minute (drivers, fees, a role's rights, an offer) was written
+ * over by an unrelated one from here. Now the database's row is read first and only the changed settings (and the
+ * offers, when they changed) are laid over it. A save the database refuses is shown and this device reads the row back. */
 const pending = new Map<BranchId, number>() // branch → timer of a change still to send; the database's copy waits
-const toRow = (b: BranchId) => ({ branch: b, settings: state.settings[b] ?? NO_SETTINGS, offers: state.offers[b] ?? [] })
-function sendConfig(b: BranchId) {
+const changed = new Map<BranchId, { keys: Set<string>; offers: boolean }>() // what that change touched
+let saveFailed = false
+/** the last settings change could not be saved (the dashboard shows it until one saves) */
+export const configSaveFailed = () => saveFailed
+const failed = (on: boolean) => { if (saveFailed !== on) { saveFailed = on; apply() } }
+function sendConfig(b: BranchId, keys: string[], offers: boolean) {
+  const c = changed.get(b) ?? { keys: new Set<string>(), offers: false }
+  keys.forEach((k) => c.keys.add(k)); c.offers ||= offers
+  changed.set(b, c)
   clearTimeout(pending.get(b))
-  pending.set(b, window.setTimeout(() => {
+  const id = window.setTimeout(() => {
     void (async () => {
+      const last = () => pending.get(b) === id // no newer change of this branch is waiting
       const sb = await getClient()
       const { data } = (await sb?.auth.getSession()) ?? { data: null }
-      if (!sb || !data?.session || data.session.user.is_anonymous) { pending.delete(b); return } // not staff: this device only
-      const { error } = await sb.from('branch_config').upsert(toRow(b), { onConflict: 'branch' })
+      if (!sb || !data?.session || data.session.user.is_anonymous) { if (last()) pending.delete(b); changed.delete(b); return } // not staff: this device only
+      changed.delete(b)
+      const cur = await sb.from('branch_config').select('settings,offers').eq('branch', b).maybeSingle()
+      const row = cur.data as { settings: Record<string, unknown> | null; offers: Offer[] | null } | null
+      const mine = (state.settings[b] ?? NO_SETTINGS) as unknown as Record<string, unknown>
+      let error = cur.error
+      if (!error && !row) error = (await sb.from('branch_config').upsert({ branch: b, settings: mine, offers: state.offers[b] ?? [] }, { onConflict: 'branch' })).error
+      else if (!error && row) {
+        const settings = { ...(row.settings ?? {}) }
+        for (const k of c.keys) { if (mine[k] === undefined) delete settings[k]; else settings[k] = mine[k] }
+        error = (await sb.from('branch_config').update({ settings, offers: c.offers ? state.offers[b] ?? [] : row.offers ?? [] }).eq('branch', b)).error
+      }
       if (error) console.warn('[backend] branch settings not saved:', error.message)
+      failed(!!error)
+      // what the database holds now (another device's changes, or the old value after a refused save) comes back here
+      const back = last() ? await sb.from('branch_config').select('branch,settings,offers').eq('branch', b).maybeSingle() : null
+      if (!last()) return
       pending.delete(b)
+      if (back && !back.error && back.data) applyRow(back.data as { branch: BranchId; settings: Partial<Settings>; offers: Offer[] })
     })()
-  }, 600))
+  }, 600)
+  pending.set(b, id)
 }
+const toRow = (b: BranchId) => ({ branch: b, settings: state.settings[b] ?? NO_SETTINGS, offers: state.offers[b] ?? [] })
 let remoteBranches = new Set<BranchId>()
+function applyRow(r: { branch: BranchId; settings: Partial<Settings>; offers: Offer[] }) {
+  const settings = { ...state.settings, [r.branch]: { ...NO_SETTINGS, ...r.settings } }
+  const offers = Array.isArray(r.offers) ? { ...state.offers, [r.branch]: r.offers } : state.offers
+  if (JSON.stringify(settings) === JSON.stringify(state.settings) && JSON.stringify(offers) === JSON.stringify(state.offers)) return
+  state = { ...state, settings, offers }
+  save()
+}
+
 /** the database's settings and offers (read with the menu): they replace this device's copy, except a branch whose
  *  change from here is still on its way */
 export function applyRemoteConfig(rows: { branch: BranchId; settings: Partial<Settings>; offers: Offer[] }[]) {
