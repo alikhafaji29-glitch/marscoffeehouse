@@ -1,4 +1,5 @@
 import { customerBranch } from './staff/store'
+import { pixelPurchase } from './pixel'
 import { clerkUserId, saveClerkContact } from './backend'
 import { backendOn, newUid } from './backend'
 import { useEffect, useState } from 'react'
@@ -226,6 +227,7 @@ function placeOrder(total: number, items: string[], pay: 'wallet' | 'pickup', de
     if (pay === 'wallet') a.txns.unshift({ id: uid(), kind: 'order', amount: -total, note: `order ${orderId}`, at: Date.now() })
   })
   onPlaced?.()
+  pixelPurchase(ouid, total, items.length)
   return { ok: true, points, reward, orderId, uid: ouid }
 }
 /** DEMO (no backend): the same customer's earlier pins at this order's branch, newest first, 5 at most (2026-10-27) */
@@ -318,6 +320,7 @@ export function placeOfferOrder(o: { total: number; items: string[]; name: strin
   guest = [{ id: orderId, at: Date.now(), total: o.total, items: o.items, points: 0, pay: 'pickup', status: 'received', history: [{ stage: 'received', at: Date.now() }], customer, fulfil: delivery ? 'delivery' : 'pickup', delivery, branch: customerBranch(), ...(o.offer && { offer: o.offer }), ...(clerkUserId() && { clerk: clerkUserId()! }), uid: newUid(), ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }), ...(o.serviceFee && { serviceFee: o.serviceFee }), ...(o.linePrices && { linePrices: o.linePrices }) }, ...guest]
   saveGuest()
   onPlaced?.()
+  pixelPurchase(guest[0]?.uid, o.total, o.items.length)
   return { ok: true, points: 0, reward: false, orderId, uid: guest[0]?.uid }
 }
 const CONTACT = 'mars-guest' // the name / number / address typed last time, for the next order (combo or cart)

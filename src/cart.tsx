@@ -1,3 +1,4 @@
+import { pixelAdd } from './pixel'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { cotdFor, settingsFor, useStaff } from './staff/store'
 import { ALL_ITEMS } from './menu'
@@ -106,6 +107,7 @@ export function CartProvider({ basket = 'order', children }: { basket?: Basket; 
   }, [menuVersion, branch, staff.settings]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (line: Omit<CartLine, 'qty'>, qty: number) => {
+    pixelAdd(line.name, line.price, qty)
     setRemoved([])
     setLines((ls) => {
       const key = lineKey(line)

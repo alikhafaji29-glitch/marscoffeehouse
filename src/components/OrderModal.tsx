@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pixelCheckout } from '../pixel'
 import { PickupSwitch } from './PickupSwitch'
 import { useLang } from '../i18n'
 import { unlockAudio } from '../chime'
@@ -33,6 +34,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const s = useS()
   const set = settingsFor() // the branch's order settings (staff dashboard → Tools)
   const { lines, total, clear, basket } = useCart()
+  useEffect(() => { if (lines.length && total > 0) pixelCheckout(lines, total) }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, when the order screen opens
   // Kirkuk's Christmas Collection: 6,000 IQD or more of it on a delivery order is delivered free (christmas.ts)
   const { customerBranch } = useStaff()
   const xmas = festive() ? xmasTotal(lines) : 0 // a branch without the collection has none of it in the basket
