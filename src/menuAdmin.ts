@@ -542,10 +542,15 @@ export function moveToCategory(name: string, cat: string) {
   const branch = staffData().branch
   saveItem(name, { cat, sort: nextSort(branch) })
 }
+/* A stored photo's address (2026-12-23): on the site, Cloudflare's cached copy (functions/api/photo), so a visitor's
+ * thirty photos no longer count against Supabase's monthly traffic (it had reached 155 % of the free plan's). On this PC,
+ * and for a name that function would not take, Supabase itself. */
+const PHOTO_NAME = /^[a-z0-9-]{1,40}\/[a-z0-9-]{1,120}\.(jpg|jpeg|png|webp)$/
+const storedPhoto = (p: string) => (typeof location !== 'undefined' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && PHOTO_NAME.test(p) ? `/api/photo/${p}` : `${backendUrl}/storage/v1/object/public/menu/${p}`)
 /** the picture to show for an item: staff's photo for the branch being looked at, else the one that came with the site */
 export function photoOf(name: string, branch: BranchId = activeBranch()): string | undefined {
   const p = itemState(name, branch)?.photo
-  return p ? (p.startsWith('data:') ? p : `${backendUrl}/storage/v1/object/public/menu/${p}`) : PHOTO[name]
+  return p ? (p.startsWith('data:') ? p : storedPhoto(p)) : PHOTO[name]
 }
 /** an item photo's own place in its frame (moved and zoomed by staff), as a style for its <img> */
 export type PhotoFit = { x?: number; y?: number; zoom?: number }
@@ -596,7 +601,7 @@ export async function uploadPhoto(name: string, file: File): Promise<'ok' | 'bad
   return 'ok'
 }
 /** where a stored picture is read from: the `menu` bucket's public address (the demo build keeps the picture itself) */
-export const mediaUrl = (p: string) => (p.startsWith('data:') || p.startsWith('blob:') || p.startsWith('/') ? p : `${backendUrl}/storage/v1/object/public/menu/${p}`)
+export const mediaUrl = (p: string) => (p.startsWith('data:') || p.startsWith('blob:') || p.startsWith('/') ? p : storedPhoto(p))
 /** a card picture for an item of an event (Home's New Season cards): made small and stored for the dashboard's
  *  branch; gives back what to keep on the event (a path, or the picture itself in the demo build) */
 export async function uploadEventPhoto(name: string, file: File, old?: string): Promise<{ ok: true; photo: string } | { ok: false; why: 'bad' | 'failed' }> {
