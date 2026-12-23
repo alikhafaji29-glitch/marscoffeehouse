@@ -79,7 +79,13 @@ let channel: ReturnType<SupabaseClient['channel']> | null = null
 async function load(sb: SupabaseClient) {
   const { data, error } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(300)
   if (error) { console.warn('[backend] could not load orders:', error.message); set({ error: 'load' }); return }
-  set({ orders: (data as OrderRow[]).map(fromRow), error: '' })
+  // the latest 300, and under them what an older day or a search had brought in (2026-12-23: coming back to the tab
+  // dropped a picked older day, which then showed no orders until a reload)
+  const latest = (data as OrderRow[]).map(fromRow)
+  const have = new Set(latest.map((o) => o.uid))
+  const oldest = latest.length ? latest[latest.length - 1].at : 0
+  const older = latest.length >= 300 ? state.orders.filter((o) => o.uid && !have.has(o.uid) && o.at < oldest) : []
+  set({ orders: [...latest, ...older], error: '' })
   // the customers' feedback with the order's number and customer (the rules show staff their branch's only)
   const fb = await sb.from('order_feedback').select('order_uid,branch,kind,rating,tags,comment,created_at,orders(code,customer_name,customer_phone,delivery_phone)').order('created_at', { ascending: false }).limit(60)
   if (!fb.error) {
@@ -147,6 +153,7 @@ export async function staffSignOut() {
   channel?.unsubscribe()
   channel = null
   set({ staff: null, orders: [], feedback: [], survey: [] })
+  daysRead.clear() // the next sign-in reads a picked day again
   const sb = await getClient()
   await sb?.auth.signOut()
 }
@@ -167,12 +174,16 @@ export function cancelOrder(o: Order, reason: string) {
 }
 export function moveOrder(o: Order, stage: Stage) {
   if (!backendOn || !state.staff || !o.uid) { setOrderStatus(o.id, stage); return }
-  if (o.status === stage) return
+  // the order as it is now, not as the caller last saw it: the routes window keeps the orders it opened with, and one
+  // cancelled or merged meanwhile must not come back to life (2026-12-23)
+  const now = state.orders.find((x) => x.uid === o.uid)
+  if (now) o = now
+  if (o.status === stage || o.status === 'cancelled') return
   const before = state.orders
   upsert({ ...o, status: stage, history: [...(o.history ?? []), { stage, at: Date.now() }] }) // at once on screen; the live channel confirms
   void getClient().then(async (sb) => {
     if (!sb) return
-    const { error } = await sb.from('orders').update({ status: stage }).eq('uid', o.uid!)
+    const { error } = await sb.from('orders').update({ status: stage }).eq('uid', o.uid!).neq('status', 'cancelled')
     if (error) { console.warn('[backend] could not move the order:', error.message); set({ orders: before, error: 'move' }) }
     else if (state.error === 'move') set({ error: '' })
   })

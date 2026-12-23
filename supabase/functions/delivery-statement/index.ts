@@ -172,8 +172,11 @@ async function byStaff(req: Request, db: SupabaseClient) {
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, apikey, { global: { headers: { Authorization: auth } }, auth: { persistSession: false, autoRefreshToken: false } })
   const { data: u } = await sb.auth.getUser()
   if (!u?.user || u.user.is_anonymous) return json(403, { ok: false, reason: 'not_staff' })
-  const { data: staff } = await sb.from('staff').select('branch').eq('user_id', u.user.id).maybeSingle()
-  if (!staff || (staff.branch && staff.branch !== branch)) return json(403, { ok: false, reason: 'not_staff' })
+  // the Reports right, as report-pdf asks (2026-12-23: any staff sign-in of the branch could produce the statement, with
+  // customers' names, phones and addresses, even with Reports switched off for their role). staff_may covers the branch
+  // and the owner-level account.
+  const { data: may } = await sb.rpc('staff_may', { p_branch: branch, p_right: 'reports' })
+  if (may !== true) return json(403, { ok: false, reason: 'not_staff' })
   const since = new Date(new Date(from + 'T00:00:00Z').getTime() - IRAQ).toISOString()
   const until = new Date(new Date(to + 'T00:00:00Z').getTime() + 24 * 3600e3 - IRAQ).toISOString()
   const query = db.from('orders')

@@ -408,6 +408,7 @@ const SAME_WINDOW = 30 * 60_000
 const phoneKey = (o: Order) => phoneOf(o).replace(/\D/g, '').slice(-9)
 export function sameCustomer(o: Order, all: Order[]): Order[] {
   const k = phoneKey(o)
+  // a free replacement gift stays its own order (2026-12-23): merged with a paid one, the whole order showed as Free
   if (k.length < 9 || !isActive(o)) return []
   return all.filter((x) => x !== o && (x.uid ?? x.id) !== (o.uid ?? o.id) && isActive(x) && (x.branch ?? '') === (o.branch ?? '') && Math.abs(x.at - o.at) <= SAME_WINDOW && phoneKey(x) === k).sort((a, b) => a.at - b.at)
 }
@@ -501,7 +502,7 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
           {same.map((x) => <button key={x.uid ?? x.id} type="button" className="link-btn" dir="ltr" onClick={() => document.getElementById('order-' + x.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>#{x.id}</button>)}
           <small> · {s('sameTogether')}</small>
           {/* merge (2026-10-24): the newer order always goes into the older one; a second tap confirms */}
-          {backendOn && same.map((x) => {
+          {backendOn && !o.replenish && same.filter((x) => !x.replenish).map((x) => {
             const [keep, absorb] = x.at < o.at ? [x, o] : [o, x]
             const id = absorb.uid ?? absorb.id
             return (
