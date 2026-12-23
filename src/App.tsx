@@ -1,7 +1,7 @@
 import { onCheckout, onOpenCombo, openBuild } from './bus'
 import { ComboFlow } from './components/ComboFlow'
 import { TimeChanger } from './components/TimeChanger'
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Header } from './components/Header'
 import { HomeDeck } from './components/HomeDeck'
 import { MenuSection } from './components/MenuSection'
@@ -12,7 +12,6 @@ import { CartBar, CartModal } from './components/Cart'
 import { TrackBar } from './components/TrackBar'
 import { AccountScreen } from './components/AccountScreen'
 import { GiftLanding } from './components/GiftLanding'
-import { StaffScreen } from './staff/StaffScreen'
 import { offersFor, useStaff } from './staff/store'
 import { FEATURES } from './features'
 import { CartProvider } from './cart'
@@ -43,6 +42,10 @@ const viewFromHash = (): View => {
   if (h === 'join') return 'account' // Join now: the account screen on the new-customer (code) step
   return (VIEWS as string[]).includes(h) ? (h as View) : 'home'
 }
+
+// the staff dashboard is most of the site's code and only staff open it: it loads when asked for (2026-12-23), so a
+// customer's phone no longer downloads it with the menu
+const StaffScreen = lazy(() => import('./staff/StaffScreen').then((m) => ({ default: m.StaffScreen })))
 
 export default function App() {
   useMenuVersion() // staff price / stock changes redraw the site
@@ -118,7 +121,7 @@ export default function App() {
     }
   }, [])
 
-  if (view === 'staff') return <StaffScreen />
+  if (view === 'staff') return <Suspense fallback={null}><StaffScreen /></Suspense>
   return (
     <CartProvider basket={gift ? 'gift' : 'order'}>
       <a className="skip-link" href="#menu">Skip to menu</a>

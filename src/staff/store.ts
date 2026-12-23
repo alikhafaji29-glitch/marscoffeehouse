@@ -276,6 +276,22 @@ function applyRow(r: { branch: BranchId; settings: Partial<Settings>; offers: Of
   save()
 }
 
+/* The settings only staff need (2026-12-23): the delivery companies (names, phones, shares) and each role's rights.
+ * Pages read the public copy (the branch_settings view), which leaves them out; a signed-in staff device reads the
+ * whole row with its own session. */
+const PRIVATE = ['drivers', 'roles'] as const
+let staffConfig = false // this device read the whole rows as staff
+export async function readStaffConfig(): Promise<void> {
+  const sb = await getClient()
+  const { data } = (await sb?.auth.getSession()) ?? { data: null }
+  if (!sb || !data?.session || data.session.user.is_anonymous) { staffConfig = false; return }
+  const res = await sb.from('branch_config').select('branch,settings,offers')
+  if (res.error) return
+  staffConfig = true
+  for (const r of res.data as { branch: BranchId; settings: Partial<Settings>; offers: Offer[] }[]) if (!pending.has(r.branch)) applyRow(r)
+}
+/** this device has been a staff device this visit (the menu's reader then asks for the whole rows again) */
+export const isStaffConfig = () => staffConfig
 /** the database's settings and offers (read with the menu): they replace this device's copy, except a branch whose
  *  change from here is still on its way */
 export function applyRemoteConfig(rows: { branch: BranchId; settings: Partial<Settings>; offers: Offer[] }[]) {
@@ -284,7 +300,10 @@ export function applyRemoteConfig(rows: { branch: BranchId; settings: Partial<Se
   const offers = { ...state.offers }
   for (const r of rows) {
     if (pending.has(r.branch)) continue
-    settings[r.branch] = { ...NO_SETTINGS, ...r.settings }
+    // the public copy has no delivery companies or role rights (PRIVATE): a signed-in staff device keeps its own
+    const mine = (staffConfig ? state.settings[r.branch] ?? {} : {}) as Partial<Settings>
+    const kept = Object.fromEntries(PRIVATE.filter((k) => !(k in r.settings) && mine[k] !== undefined).map((k) => [k, mine[k]]))
+    settings[r.branch] = { ...NO_SETTINGS, ...r.settings, ...kept }
     if (Array.isArray(r.offers)) offers[r.branch] = r.offers
   }
   if (JSON.stringify(settings) === JSON.stringify(state.settings) && JSON.stringify(offers) === JSON.stringify(state.offers)) return

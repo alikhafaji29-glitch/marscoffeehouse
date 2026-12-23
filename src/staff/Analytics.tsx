@@ -166,6 +166,9 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
         ) : <p className="d-empty">{s('noOrdersRange')}</p>}
       </Card>
 
+      {/* visits are counted on this device only, so on the real site the figures were the staff tablet's own visits,
+          not customers' (2026-12-23): shown in the demo build only until real traffic is recorded */}
+      {!backendOn && <>
       <h2 className="d-h2">{s('traffic')}</h2>
       <div className="d-stats">
         <Stat icon={<I.eye />} value={tr.total.toLocaleString('en-US')} label={s('totalVisits')} />
@@ -186,6 +189,7 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
       <Card title={s('howTrack')} className="d-note-card">
         <p>{s('howTrackText')}</p>
       </Card>
+      </>}
     </>
   )
 }

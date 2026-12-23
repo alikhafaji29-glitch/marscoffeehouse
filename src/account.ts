@@ -393,8 +393,11 @@ export function markHeld(uid: string, why: NonNullable<Order['held']>) {
   commit(mine)
 }
 /** the stage staff moved the order to, as the backend has it */
-export function applyRemoteStatus(uid: string, status: Status, history?: Order['history'], reason?: string | null, content?: { items?: string[]; total?: number; offer?: Order['offer'] | null; note?: string | null }) {
+export function applyRemoteStatus(uid: string, status: Status, history?: Order['history'], reason?: string | null, content?: { items?: string[]; total?: number; offer?: Order['offer'] | null; note?: string | null; code?: string }) {
   const { mine, o } = findByUid(uid)
+  // the database gave the order another number because this one was already another order's (orders_code_unique,
+  // 2026-12-23): the customer sees the number the café sees
+  if (o && content?.code && content.code !== o.id) { o.id = content.code; commit(mine) }
   // staff merged another order into this one (2026-10-24): its lines, total, offer and note changed
   const grown = !!o && !!content?.items && (content.items.length !== o.items.length || content.total !== o.total)
   if (!o || (!grown && o.status === status && (history?.length ?? 0) <= (o.history?.length ?? 0) && (status !== 'cancelled' || !reason || o.cancelReason === reason))) return

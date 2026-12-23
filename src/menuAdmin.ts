@@ -4,7 +4,7 @@ import type { Badge, ItemOpts, MenuCategory, MenuItem } from './menu'
 import seed from './menuData.json'
 import { backendKey, backendOn, backendUrl, getClient } from './backend'
 import { PHOTO } from './menuMeta'
-import { BRANCHES, applyRemoteConfig, refreshSeason, setBranches, staffData, subscribeStaff } from './staff/store'
+import { BRANCHES, applyRemoteConfig, isStaffConfig, readStaffConfig, refreshSeason, setBranches, staffData, subscribeStaff } from './staff/store'
 import type { Branch, BranchId, L3, Nutrition } from './staff/store'
 import type { Lang } from './i18n'
 
@@ -242,7 +242,7 @@ async function pull(): Promise<boolean> {
       get('menu_items?select=branch,name,category,names,sort,available,in_stock,out_until,hide_out,prices,sizes,tag,description,flavors,nutrition,photo,photo_x,photo_y,photo_zoom,opts,flavor_extras'),
       get('menu_categories?select=branch,id,kind,names,sort').catch(() => null),
       get('branches?select=id,names,active,sort&order=sort.asc,id.asc').catch(() => null),
-      get('branch_config?select=branch,settings,offers').catch(() => null), // each branch's settings and offers
+      get('branch_settings?select=branch,settings,offers').catch(() => null), // each branch's settings and offers (the public copy)
     ])
     if (!res.ok) throw new Error(String(res.status))
     const rows = (await res.json()) as DbRow[]
@@ -260,6 +260,7 @@ async function pull(): Promise<boolean> {
       if (list.length && JSON.stringify(list) !== JSON.stringify(BRANCHES)) { sameBranches = false; write(BRANCH_CACHE, list); setBranches(list) }
     }
     if (gres?.ok) applyRemoteConfig(await gres.json())
+    if (isStaffConfig() || location.hash === '#staff') void readStaffConfig() // staff: the whole rows, with the delivery companies and role rights
     const same = sameBranches && JSON.stringify(next) === JSON.stringify(remote) && JSON.stringify(nextCats) === JSON.stringify(remoteCats)
     remote = next
     remoteCats = nextCats

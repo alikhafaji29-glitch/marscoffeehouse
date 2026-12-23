@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useLang } from '../i18n'
 import { iqd } from '../account'
 import type { Order } from '../account'
-import { hmText, isActive, isCancelled, useNow } from '../orders'
+import { countAt, hmText, isActive, isCancelled, useNow } from '../orders'
 import { outCount, useMenuVersion } from '../menuAdmin'
 import { OrderCard } from './Orders'
 import { activeEvents, branchName, positiveOffer, settingsFor, useStaff } from './store'
@@ -25,7 +25,10 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
   const now = useNow(30000)
   // the date picks the day of the figures; the search narrows the orders waiting for a hand (owner, 2026-10-24)
   const f = useOrderFilter()
-  const today = orders.filter((o) => f.byDay(o))
+  // the two figures count each order once, on the day it counts for (a pre-order on the day it is for, as Analytics
+  // does), and leave cancelled orders out (2026-12-23: a pre-order was in two days' revenue)
+  const dayOf = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  const counted = orders.filter((o) => !isCancelled(o) && (!f.day || dayOf(countAt(o)) === f.day))
   const active = orders.filter((o) => isActive(o) && f.byText(o))
   const dayLabel = f.day ? new Date(f.day + 'T12:00').toLocaleDateString(lang === 'ku' ? 'ckb' : lang, { day: 'numeric', month: 'short' }) : ''
   const offer = positiveOffer(data.branch)
@@ -42,8 +45,8 @@ export function Overview({ orders, go, readOnly = false }: { orders: Order[]; go
       <p className="d-lead">{s('overviewLead', { branch: branchName(data.branch) })}</p>
       <OrderFilterBar f={f} />
       <div className="d-stats">
-        <Stat icon={<I.receipt />} value={today.length} label={f.today ? s('ordersTodayStat') : f.day ? s('ordersDayStat', { d: dayLabel }) : s('ordersAllStat')} />
-        <Stat icon={<I.money />} tone="green" value={iqd(today.filter((o) => !isCancelled(o)).reduce((n, o) => n + o.total, 0))} label={f.today ? s('revenueToday') : f.day ? s('revenueDay', { d: dayLabel }) : s('revenueAll')} />
+        <Stat icon={<I.receipt />} value={counted.length} label={f.today ? s('ordersTodayStat') : f.day ? s('ordersDayStat', { d: dayLabel }) : s('ordersAllStat')} />
+        <Stat icon={<I.money />} tone="green" value={iqd(counted.reduce((n, o) => n + o.total, 0))} label={f.today ? s('revenueToday') : f.day ? s('revenueDay', { d: dayLabel }) : s('revenueAll')} />
         <Stat icon={<I.clock />} tone="caramel" value={active.length} label={s('activeNow')} />
         <Stat icon={<I.alert />} tone={outCount() ? 'red' : 'sky'} value={outCount()} label={s('outOfStock')} />
       </div>
