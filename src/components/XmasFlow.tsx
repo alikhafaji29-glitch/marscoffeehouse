@@ -51,7 +51,7 @@ export function XmasFlow({ onClose }: { onClose: () => void }) {
       const n = qty[it.name]
       if (!n) continue
       const groups = groupsFor(it, lang)
-      add({ name: it.name, size: it.sizes?.[0], price: priceOf(it), opts: summary(defaultPicks(groups), groups) }, n)
+      add({ name: it.name, size: it.sizes?.[0], price: priceOf(it), base: priceOf(it), opts: summary(defaultPicks(groups), groups) }, n) // `base`: the basket follows a later price change
     }
     onClose()
     openCheckout()

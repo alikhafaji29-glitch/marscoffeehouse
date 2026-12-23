@@ -195,7 +195,7 @@ export function MoodGame({ onPick, onWords, onDone }: { onPick: (item: MenuItem)
   const orderNow = (it: MenuItem) => {
     // a drink sweeter than asked goes on the order line as "No sugar" / "Less sweet" (owner, 2026-09-29)
     const less = sweetFor(it.name, sweet).less
-    add({ name: it.name, size: it.sizes?.[0], price: typeof it.price === 'number' ? it.price : it.price[0], opts: less ? [t(less === 'none' ? 'sweetNone' : 'sweetLess')] : undefined }, 1)
+    add({ name: it.name, size: it.sizes?.[0], price: typeof it.price === 'number' ? it.price : it.price[0], base: typeof it.price === 'number' ? it.price : it.price[0], opts: less ? [t(less === 'none' ? 'sweetNone' : 'sweetLess')] : undefined }, 1)
     onDone?.()
     openCheckout()
   }
@@ -352,7 +352,7 @@ export function MoodGame({ onPick, onWords, onDone }: { onPick: (item: MenuItem)
                     <span className="mood-pair-icon">{PASTRY}</span>
                     <span className="mood-pair-name">{nameOf(p.name, lang)}<small dir="ltr">{iqd(pr)} IQD</small></span>
                     <button type="button" className={'pill small ' + (on ? 'soft' : 'solid')} disabled={on}
-                      onClick={(e) => { add({ name: p.name, price: pr }, 1); setAdded((xs) => [...xs, p.name]); sketchFrom(e.currentTarget, '#203469', 10, 1) }}>
+                      onClick={(e) => { add({ name: p.name, price: pr, base: pr }, 1); setAdded((xs) => [...xs, p.name]); sketchFrom(e.currentTarget, '#203469', 10, 1) }}>
                       {on ? t('shopAdded') : t('shopAdd')}
                     </button>
                   </div>
