@@ -295,6 +295,28 @@ export async function sendWhatsApp(orderUid: string, to: string, text: string, l
   return (data as WaResult) ?? { ok: false, reason: 'unreachable' }
 }
 
+/** the kept copies of the customers reports sent to the owner (private bucket `reports`, customers/sent/; 2026-12-23):
+ * the file names of one branch, newest first. The database gives a manager only their branch's. */
+export async function crmCopies(branch: string): Promise<{ name: string; kind: 'daily' | 'weekly' | 'evening'; day: string }[] | null> {
+  const sb = backendOn ? await getClient() : null
+  if (!sb) return null
+  const { data, error } = await sb.storage.from('reports').list('customers/sent', { limit: 400, sortBy: { column: 'name', order: 'desc' } })
+  if (error || !data) return null
+  const out: { name: string; kind: 'daily' | 'weekly' | 'evening'; day: string }[] = []
+  for (const f of data) {
+    const m = /^Mars (daily|weekly|evening) customers report (\w+) (\d{4}-\d{2}-\d{2})\.pdf$/.exec(f.name)
+    if (m && m[2].toLowerCase() === branch) out.push({ name: f.name, kind: m[1] as 'daily' | 'weekly' | 'evening', day: m[3] })
+  }
+  return out.sort((a, b) => (a.day < b.day ? 1 : -1))
+}
+/** one kept copy, as a file to save */
+export async function crmCopy(name: string): Promise<Blob | null> {
+  const sb = backendOn ? await getClient() : null
+  if (!sb) return null
+  const { data, error } = await sb.storage.from('reports').download(`customers/sent/${name}`)
+  return error || !data ? null : data
+}
+
 /** a weekly or monthly report of one branch, built again by the server (edge function report-pdf, 2026-12-02); managers only */
 export type ReportResult = { ok: boolean; file?: string; pdf?: string; reason?: string; message?: string }
 export async function reportPdf(kind: 'weekly' | 'monthly', end: string, branch: string): Promise<ReportResult> {
