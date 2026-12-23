@@ -509,12 +509,12 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
                     {arriveAt > 0 && <small className="arrive-in">{s('arriveIn', { n: Math.max(1, Math.round((arriveAt - now) / 60_000)) })}</small>}
                   </div>
                 ) })()}
-                <label data-field="name" className={missing.includes('name') ? 'missing' : ''}><span>{t('nameLabel')}</span><input value={name} onChange={(e) => { setName(e.target.value); setNote(''); filled('name') }} autoComplete="given-name" /></label>
+                <label data-field="name" className={missing.includes('name') ? 'missing' : ''}><span>{t('nameLabel')}</span><input value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setNote(''); filled('name') }} autoComplete="given-name" /></label>
                 <label data-field="phone" className={missing.includes('phone') ? 'missing' : ''}><span>{t('deliveryPhone')}</span><input type="tel" inputMode="tel" dir="ltr" value={phone} onChange={(e) => { setPhone(e.target.value); setNote(''); filled('phone') }} autoComplete="tel" placeholder="0750 000 0000" /></label>
                 {delivery
                   ? <>
                     <div data-field="where" className={'place-fields' + (missing.includes('where') ? ' missing' : '')}>
-                      <label><span>{t('deliveryAddress')}</span><textarea rows={2} value={address} onChange={(e) => { setAddress(e.target.value); setNote(''); if (e.target.value.trim().length >= 5) filled('where') }} placeholder={t('addressHint')} autoComplete="street-address" /></label>
+                      <label><span>{t('deliveryAddress')}</span><textarea rows={2} maxLength={400} value={address} onChange={(e) => { setAddress(e.target.value); setNote(''); if (e.target.value.trim().length >= 5) filled('where') }} placeholder={t('addressHint')} autoComplete="street-address" /></label>
                       <ShareLocation value={location} onChange={(p) => { setLocation(p); setNote(''); if (p) filled('where') }} />
                     </div>
                   </>

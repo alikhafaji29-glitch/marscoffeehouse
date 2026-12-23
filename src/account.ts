@@ -375,12 +375,12 @@ export function importOrders(list: Order[]) {
 }
 /** the branch had paused orders when this one reached the database (a page that had not heard yet): it is shown as
  *  cancelled with that reason and never sent again (owner, 2026-10-26) */
-export function markRefused(uid: string) {
+export function markRefused(uid: string, why: 'paused' | 'notsent' = 'paused') {
   const { mine, o } = findByUid(uid)
   if (!o || o.synced) return
   o.synced = true // nothing to send or follow any more
   o.status = 'cancelled'
-  o.cancelReason = 'r:paused'
+  o.cancelReason = 'r:' + why
   o.history = [...(o.history ?? []), { stage: 'cancelled', at: Date.now() }]
   delete o.held
   commit(mine)

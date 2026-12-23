@@ -111,6 +111,7 @@ const S = {
   staffBadLogin: ['Wrong email or password.', 'البريد الإلكتروني أو كلمة المرور غير صحيحة.', 'ئیمەیڵ یان وشەی نهێنی هەڵەیە.'],
   staffNotStaff: ['This account is not set up as staff. Ask the owner to add it.', 'هذا الحساب غير مُعدّ كحساب موظف. اطلب من المالك إضافته.', 'ئەم هەژمارە وەک کارمەند ڕێکنەخراوە. داوا لە خاوەنەکە بکە زیادی بکات.'],
   staffConnErr: ['Could not reach the server. Check the connection and try again.', 'تعذّر الاتصال بالخادم. تحقّق من الاتصال وحاول مرة أخرى.', 'نەتوانرا پەیوەندی بە ڕاژەکارەوە بکرێت. پەیوەندییەکە بپشکنە و دووبارە هەوڵبدەوە.'],
+  settingsFailed: ['The last settings change was not saved. Check the connection and try again.', 'لم يُحفظ آخر تغيير في الإعدادات. تحقق من الاتصال وحاول مرة أخرى.', 'دوایین گۆڕانکاریی ڕێکخستنەکان پاشەکەوت نەکرا. پەیوەندییەکە بپشکنە و دووبارە هەوڵبدەوە.'],
   moveFailed: ['The order could not be updated. Try again.', 'تعذّر تحديث الطلب. حاول مرة أخرى.', 'نەتوانرا داواکارییەکە نوێ بکرێتەوە. دووبارە هەوڵبدەوە.'],
   liveOn: ['Live', 'مباشر', 'ڕاستەوخۆ'],
   liveOff: ['This device only', 'هذا الجهاز فقط', 'تەنها ئەم ئامێرە'],

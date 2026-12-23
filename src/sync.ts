@@ -34,8 +34,8 @@ const siteLang = (): 'en' | 'ar' | 'ku' => {
 }
 export const toRow = (o: Order) => ({
   uid: o.uid!, code: o.id, branch: o.branch ?? 'erbil', total: o.total, items: o.items, pay: o.pay ?? 'pickup', fulfil: o.fulfil ?? 'pickup',
-  customer_name: o.customer?.name ?? null, customer_phone: o.customer?.phone ?? null,
-  delivery_phone: o.delivery?.phone ?? null, address: o.delivery?.address ?? null, location: o.delivery?.location ?? null,
+  customer_name: o.customer?.name?.slice(0, 80) ?? null, customer_phone: o.customer?.phone ?? null,
+  delivery_phone: o.delivery?.phone ?? null, address: o.delivery?.address?.slice(0, 400) ?? null, location: o.delivery?.location ?? null,
   gift_to: o.giftTo ?? null, offer: o.offer ?? null, points: o.points, note: o.note ?? null,
   arrive_at: o.arriveAt ? new Date(o.arriveAt).toISOString() : null,
   lang: o.lang ?? siteLang(),
@@ -79,7 +79,10 @@ async function push(sb: SupabaseClient, o: Order) {
   } else {
     // P0001: the database's limit of 10 orders an hour from one device; the customer is told, and it is tried again
     // P0010: the branch paused orders (Tools) before this page heard: shown as cancelled, not tried again
+    // 23514 / 22001 / 22P02 / 23502: the order itself breaks one of the database's limits, so no retry can send it
+    // (2026-12-23): the customer is told it did not go through, in place of "sending" for ever
     if (error.code === 'P0010') markRefused(o.uid!)
+    else if (['23514', '22001', '22P02', '23502'].includes(error.code)) markRefused(o.uid!, 'notsent')
     else if (error.code === 'P0001') markHeld(o.uid!, 'limit')
     console.warn('[backend] order not sent yet:', error.message)
   }
