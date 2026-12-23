@@ -6,7 +6,7 @@ import { backendOn, getClient } from '../backend'
 import { PRE_AHEAD, countAt } from '../orders'
 import type { Stage } from '../orders'
 import { fromRow } from '../sync'
-import { seedConfig } from './store'
+import { readStaffConfig, seedConfig } from './store'
 import type { Feedback } from '../feedback'
 import type { SurveyAnswer } from '../survey'
 import type { OrderRow } from '../sync'
@@ -106,6 +106,7 @@ async function enter(sb: SupabaseClient): Promise<'ok' | 'notstaff' | 'error'> {
   if (!data) { set({ ready: true, staff: null }); return 'notstaff' }
   const role = data.role === 'barista' ? 'barista' : data.role === 'supervisor' ? 'supervisor' : 'manager'
   set({ ready: true, staff: { branch: data.branch, name: data.name ?? '', email: user.email ?? '', role } })
+  await readStaffConfig() // the whole settings rows: the delivery companies and each role's rights
   if (role === 'manager') void seedConfig(data.branch) // the first manager sign-in puts this device's branch settings and offers in the database
   await load(sb)
   void loadSurvey(sb)

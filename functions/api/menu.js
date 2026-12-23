@@ -12,7 +12,7 @@ const BACKEND = 'https://tmvvcejuvypzhybmygmc.supabase.co/rest/v1/'
 const ITEMS = 'menu_items?select=branch,name,category,names,sort,available,in_stock,out_until,hide_out,prices,sizes,tag,description,flavors,nutrition,photo,photo_x,photo_y,photo_zoom,opts,flavor_extras'
 const CATEGORIES = 'menu_categories?select=branch,id,kind,names,sort'
 const BRANCHES = 'branches?select=id,names,active,sort&order=sort.asc,id.asc'
-const CONFIG = 'branch_config?select=branch,settings,offers'
+const CONFIG = 'branch_settings?select=branch,settings,offers' // the public copy: no delivery companies, no role rights (2026-12-23)
 const MARK = 'menu_version?select=changed_at'
 const MARK_SECONDS = 20
 const MENU_SECONDS = 86400
@@ -41,7 +41,7 @@ export async function onRequestGet({ request, waitUntil }) {
     const mark = await kept('mark', MARK_SECONDS, () => read(MARK))
     if (url.searchParams.has('mark')) return answer(mark.body, mark.state)
     const changed_at = JSON.parse(mark.body)[0]?.changed_at ?? ''
-    const menu = await kept(`menu-${changed_at}`, MENU_SECONDS, async () => {
+    const menu = await kept(`menu2-${changed_at}`, MENU_SECONDS, async () => {
       const [items, categories, branches, config] = await Promise.all([read(ITEMS), read(CATEGORIES), read(BRANCHES), read(CONFIG)])
       if (!items.length) throw new Error('empty menu')
       return { changed_at, items, categories, branches, config }

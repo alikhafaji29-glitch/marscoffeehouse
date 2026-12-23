@@ -12,7 +12,7 @@ begin
     perform vault.create_secret(encode(extensions.gen_random_bytes(24), 'hex'), 'daily_report_key', 'daily-report edge function: the cron job''s key');
   end if;
   if not exists (select 1 from vault.secrets where name = 'daily_report_to') then
-    perform vault.create_secret('07706602617', 'daily_report_to', 'the owner''s WhatsApp number for the daily report');
+    perform vault.create_secret('964XXXXXXXXXX', 'daily_report_to', 'the owner''s WhatsApp number for the daily report'); -- placeholder since 2026-12-23: the real number lives only in the vault (this repository is public)
   end if;
 end $$;
 

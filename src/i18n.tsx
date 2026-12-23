@@ -1578,12 +1578,13 @@ const LangContext = createContext<{
 
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Lang>(() => {
-    const saved = localStorage.getItem('mars-lang')
+    let saved: string | null = null
+    try { saved = localStorage.getItem('mars-lang') } catch { /* storage blocked: English until a language is picked */ }
     return saved === 'ar' || saved === 'ku' || saved === 'en' ? saved : 'en'
   })
 
   useEffect(() => {
-    localStorage.setItem('mars-lang', lang)
+    try { localStorage.setItem('mars-lang', lang) } catch { /* storage blocked or full: the choice lasts this visit */ }
     document.documentElement.lang = lang === 'ku' ? 'ckb' : lang // Sorani Kurdish (see index.html)
     document.documentElement.dir = RTL.includes(lang) ? 'rtl' : 'ltr'
   }, [lang])

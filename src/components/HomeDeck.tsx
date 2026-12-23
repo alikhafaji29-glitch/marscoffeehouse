@@ -116,7 +116,8 @@ const XMAS_CLIPS_PHONE = ['/assets/featured/christmas-reel.mp4']
 const XMAS_CLIPS_WIDE = ['/assets/featured/christmas-reel-wide.mp4']
 function HoursVideo({ poster, phone = HOURS_CLIPS_PHONE, wide = HOURS_CLIPS_WIDE }: { poster: string; phone?: string[]; wide?: string[] }) {
   const [list] = useState(() => (window.matchMedia('(max-width: 760px)').matches ? phone : wide))
-  const [still] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  // the photo alone for reduced motion, and on a data-saver or 2G connection (2026-12-23): the clips are 1 to 3 MB
+  const [still] = useState(() => { const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection; return window.matchMedia('(prefers-reduced-motion: reduce)').matches || !!c?.saveData || /(^|-)2g$/.test(c?.effectiveType ?? '') })
   const [front, setFront] = useState(0) // which of the two players is visible
   const [srcs, setSrcs] = useState<[string, string]>([list[0], list[1 % list.length]])
   const next = useRef(2 % list.length)
@@ -144,7 +145,7 @@ function HoursVideo({ poster, phone = HOURS_CLIPS_PHONE, wide = HOURS_CLIPS_WIDE
     <>
       <img className="bg" src={poster} alt="" />
       {[0, 1].map((i) => (
-        <video key={i} ref={(el) => arm(el, i)} className={'bg bg-video' + (front === i ? ' on' : '')} src={srcs[i]} muted autoPlay={i === 0} playsInline preload="auto" disablePictureInPicture onEnded={() => ended(i)} />
+        <video key={i} ref={(el) => arm(el, i)} className={'bg bg-video' + (front === i ? ' on' : '')} src={srcs[i]} muted autoPlay={i === 0} playsInline preload={i === front ? 'auto' : 'metadata'} disablePictureInPicture onEnded={() => ended(i)} />
       ))}
     </>
   )
@@ -291,7 +292,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
               // the poster alone; a tap swaps it for the items, with no way back to the poster (owner, 2026-12-12)
               <button type="button" className="ev-poster" style={{ background: poster.bg }} aria-expanded={false} aria-labelledby={'fav-title-' + ev.id}
                 onClick={() => setPosterOpen((l) => [...l, ev.id])}>
-                <img src={poster.img} alt="" draggable={false} />
+                <img src={poster.img} alt="" draggable={false} loading="lazy" decoding="async" />
                 <span className="sr-only" id={'fav-title-' + ev.id}>{evName}</span>
                 <span className="pill soft small ev-poster-cta">{t('posterSee')}</span>
               </button>
@@ -308,7 +309,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
                   const open = () => openItem(it, img, title)
                   return (
                     <article className={'fav-card season-card light' + (plain ? ' menu-pic' : '')} key={it.name} style={{ background: bg }} onClick={open}>
-                      {img && <img src={img} alt="" draggable={false} style={plain ? photoStyle(it.name) : undefined} />}
+                      {img && <img src={img} alt="" draggable={false} loading="lazy" decoding="async" style={plain ? photoStyle(it.name) : undefined} />}
                       <div className="fav-card-text season-text">
                         <h3>{title}</h3>
                         <button type="button" className="season-plus" aria-label={`${t('orderNow')} ${title}`} onClick={(e) => { e.stopPropagation(); open() }}>
@@ -338,7 +339,7 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
                 const open = () => openItem(it, img, title)
                 return (
                   <article className="fav-card season-card light menu-pic" key={it.name} style={{ background: '#fff' }} onClick={open}>
-                    {img && <img src={img} alt="" draggable={false} style={photoStyle(it.name)} />}
+                    {img && <img src={img} alt="" draggable={false} loading="lazy" decoding="async" style={photoStyle(it.name)} />}
                     <div className="fav-card-text season-text">
                       <div><h3>{title}</h3>{(() => { const p = Array.isArray(it.price) ? it.price[0] : it.price; return p ? <p className="shop-price" dir="ltr">{iqd(p)} IQD</p> : null })()}</div>
                       <button type="button" className="season-plus" aria-label={`${t('orderNow')} ${title}`} onClick={(e) => { e.stopPropagation(); open() }}>
@@ -379,8 +380,8 @@ export function HomeDeck({ onOrder, onPick }: { onOrder: () => void; onPick: (it
           'it is a great day for positive energy'"): before the order band and the first slide, on a lower layer. */}
       {hero && festive() && !xmas && (
         <>
-          <img className="festive-lights" src="/assets/art/drops.png" alt="" aria-hidden="true" draggable={false} />
-          <img className="festive-gift" src="/assets/art/gift.png" alt="" aria-hidden="true" draggable={false} />
+          <img className="festive-lights" src="/assets/art/drops.png" alt="" aria-hidden="true" draggable={false} loading="lazy" decoding="async" />
+          <img className="festive-gift" src="/assets/art/gift.png" alt="" aria-hidden="true" draggable={false} loading="lazy" decoding="async" />
         </>
       )}
       {/* 1. Order band under the header, like Starbucks (owner, 2026-09-25): a line and an Order now pill that opens the menu */}
