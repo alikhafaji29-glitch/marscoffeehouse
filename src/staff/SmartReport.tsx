@@ -7,7 +7,7 @@ import { catLabel } from '../components/MenuSection'
 import { MENU } from '../menu'
 import { nameOf, useMenuVersion } from '../menuAdmin'
 import { useNow } from '../orders'
-import { customerOrders, customerReport } from './remote'
+import { customerOrders, customerReport, readCrmNote, saveCrmNote, useRemote } from './remote'
 import { NO_FILTERS, PERIODS, applyFilters, customerItems, customersFromOrders, daysAgo, num, smartCsv, sortRows } from './smart'
 import type { Customer, Filters, Period, SortKey } from './smart'
 import { startOf } from './stats'
@@ -31,10 +31,44 @@ const PRESETS: { key: SKey; period: Period; f: Partial<Filters>; sort?: SortKey 
   { key: 'srPreOnce', period: 'all', f: { minOrders: '1', maxOrders: '1', lastOver: '14' } },
 ]
 
+/** the manager's standing note for the AI analyst of the customers reports (owner's side, 2026-12-23: "a way in website
+ *  for the owner to put his inputs, so the agent takes it into account"). Managers only; the database checks the same. */
+function AiNotes({ branch }: { branch: string }) {
+  const s = useS()
+  const [note, setNote] = useState<string | null>(null) // null: not read yet, or not readable
+  const [was, setWas] = useState('')
+  const [at, setAt] = useState<number | null>(null)
+  const [state, setState] = useState<'' | 'saving' | 'saved' | 'fail'>('')
+  useEffect(() => {
+    let on = true
+    readCrmNote(branch).then((r) => { if (on && r) { setNote(r.note); setWas(r.note); setAt(r.at) } })
+    return () => { on = false }
+  }, [branch])
+  if (note === null) return null
+  const save = async () => {
+    setState('saving')
+    const t = await saveCrmNote(branch, note)
+    if (t === null) return setState('fail')
+    setWas(note.trim()); setNote(note.trim()); setAt(t); setState('saved')
+  }
+  return (
+    <Card title={s('crmNoteTitle')} sub={s('crmNoteSub', { branch: branchName(branch as Parameters<typeof branchName>[0]) })} className="sr-notes">
+      <textarea rows={4} maxLength={2000} dir="auto" value={note} placeholder={s('crmNoteHolder')} onChange={(e) => { setNote(e.target.value); setState('') }} />
+      <div className="d-toolbar start">
+        <button type="button" className="d-btn small solid" disabled={state === 'saving' || note.trim() === was} onClick={save}>{s('crmNoteSave')}</button>
+        <small className={state === 'fail' ? 'bad' : ''}>{state === 'saved' ? s('crmNoteSaved') : state === 'fail' ? s('crmNoteFail') : at ? s('crmNoteAt', { when: new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : ''}</small>
+      </div>
+      <small className="sr-notes-privacy">{s('crmNotePrivacy')}</small>
+    </Card>
+  )
+}
+
 export function SmartReport({ orders, owner }: { orders: Order[]; owner: boolean }) {
   const { lang } = useLang()
   const s = useS()
   const branch = useStaff().branch
+  const staff = useRemote().staff
+  const manager = backendOn && staff?.role === 'manager'
   useMenuVersion()
   const now = useNow(60000)
   const today = startOf(now)
@@ -103,6 +137,7 @@ export function SmartReport({ orders, owner }: { orders: Order[]; owner: boolean
 
   return (
     <>
+      {manager && <AiNotes branch={branch} />}
       <p className="d-lead">{s('srLead')}</p>
       <div className="d-toolbar start sr-presets">
         {PRESETS.map((p) => <button key={p.key} type="button" className={'d-btn small' + (isPreset(p) ? ' solid' : ' outline')} onClick={() => preset(p)}>{s(p.key)}</button>)}
