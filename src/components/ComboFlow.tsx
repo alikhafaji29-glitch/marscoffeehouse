@@ -320,10 +320,10 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
     const res = placeOfferOrder({ total, items: lines, linePrices: linePrices(), name: nm, phone: localPhone(phone), address: delivery ? address.trim() : undefined, location: delivery && location ? location : undefined, offer: { name: offer.name.en, price: offer.price, count: count > 1 ? count : undefined, fee: fee || undefined, pre: !live || undefined, wantAt: !live ? wantAt : undefined }, note: staffNote.trim() || undefined, arriveAt: arrive || undefined })
     if (!res.ok) return
     saveContact({ name: nm, phone: localPhone(phone), address: address.trim() })
-    setPlacedId(res.orderId)
+    setPlacedId(res.uid ?? res.orderId)
     setStep(DONE)
   }
-  const placed = orders.find((o) => o.id === placedId)
+  const placed = orders.find((o) => (o.uid ?? o.id) === placedId || o.id === placedId) // by its identity: the number can change
   const firstName = name.trim().split(/\s+/)[0] ?? '' // the thank-you after ordering says it
   const waLink = placed && set.reach === 'whatsapp'
     ? `https://wa.me/${set.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent([`Mars CoffeeHouse · ${offer.name.en} · #${placed.id}`, ...placed.items, `${iqd(placed.total)} IQD`, `${name.trim()} · ${phone.trim()}`, ...(placed.delivery ? [placed.delivery.address, placed.delivery.location ? mapsLink(placed.delivery.location) : ''].filter(Boolean) : [t('getPickup')]), ...(placed.offer?.wantAt ? [t('scheduledFor').replace('{t}', whenText(placed.offer.wantAt, lang))] : []), ...(placed.arriveAt ? [s('arriveAt', { t: timeText(placed.arriveAt) })] : []), ...(placed.note ? [`${t('orderNote')}: ${placed.note}`] : [])].join('\n'))}`

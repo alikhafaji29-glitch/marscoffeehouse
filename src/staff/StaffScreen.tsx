@@ -59,6 +59,13 @@ const MAIN: { id: string; key: SKey; icon: () => ReactNode }[] = [
 const read = (k: string, fallback: string) => { try { return sessionStorage.getItem(k) ?? fallback } catch { return fallback } }
 
 const NEW_FOR = 5 * 60 * 1000
+// when this device last looked at its orders, kept across a reload: an order placed since then is new to it, however
+// long the tablet slept (2026-12-23: orders that came in during a sleep of over five minutes got no receipt). Never
+// further back than AWAY_MAX, so a morning sign-in does not print the night before.
+const SEEN = 'mars-staff-seen'
+const AWAY_MAX = 2 * 60 * 60 * 1000
+const lastSeen = (): number => { try { const n = Number(localStorage.getItem(SEEN)); return n > 0 && n <= Date.now() ? n : Date.now() } catch { return Date.now() } }
+const markSeen = () => { try { localStorage.setItem(SEEN, String(Date.now())) } catch { /* ignore */ } }
 // the orders this device printed by itself, kept across a reload so none prints twice
 const PRINTED = 'mars-staff-printed'
 const printedList = (): string[] => { try { const v = JSON.parse(localStorage.getItem(PRINTED) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
@@ -129,12 +136,15 @@ export function StaffScreen() {
   const known = useRef<Set<string> | null>(null)
   useEffect(() => {
     const ids = new Set(all.map((o) => o.uid ?? o.id))
-    // new = not seen before AND placed in the last few minutes: the list also fills when the page reloads, staff sign in,
-    // or an older day is read, and none of those orders is new (2026-12-23: a reload printed every open order again)
-    const fresh = known.current ? all.filter((o) => !known.current!.has(o.uid ?? o.id) && Date.now() - o.at < NEW_FOR) : []
+    // new = not seen before AND placed since this device last looked (a few minutes' margin): the list also fills when
+    // the page reloads, staff sign in, or an older day is read, and none of those orders is new (2026-12-23: a reload
+    // printed every open order again). What printed once is never printed again (PRINTED).
+    const since = Math.max(lastSeen(), Date.now() - AWAY_MAX) - NEW_FOR
+    const fresh = known.current ? all.filter((o) => !known.current!.has(o.uid ?? o.id) && o.at > since) : []
     if (ok && sound && fresh.length) chime()
     if (ok && autoPrint) fresh.filter((o) => (o.branch ?? BRANCHES[0].id) === data.branch && isActive(o) && !wasPrinted(o.uid ?? o.id)).forEach((o) => { markPrinted(o.uid ?? o.id); void printReceipt(o, receipt(o)) })
     known.current = ids
+    if (ok) markSeen()
   }, [all, ok, sound]) // eslint-disable-line react-hooks/exhaustive-deps
   // a chime when a customer's location arrives on WhatsApp after "Ask for location" (2026-10-28)
   const waPins = all.filter((o) => o.locationFrom === 'wa' && o.delivery?.location).map((o) => `${o.uid ?? o.id}:${o.delivery!.location!.lat},${o.delivery!.location!.lng}`).join('|')

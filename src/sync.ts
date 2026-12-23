@@ -145,7 +145,7 @@ async function run() {
   const active = own.filter((o) => o.synced && (isActive(o) || (recentlyCancelled(o) && !o.cancelReason)))
   if (!waiting.length && !active.length) { startTimer(); return }
   const sb = await getClient()
-  if (!sb || !(await ensureUser(sb))) return
+  if (!sb || !(await ensureUser(sb))) { startTimer(); return } // tried again in 20 seconds (2026-12-23: it was not, and the order stayed on "sending")
   for (const o of waiting) await push(sb, o)
   await pull(sb, null)
   if (!listening) {
