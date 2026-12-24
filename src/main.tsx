@@ -7,10 +7,12 @@ import './menuAdmin' // staff prices + stock onto the menu before anything reads
 import { recordVisit } from './staff/store' // the dashboard's events, offers and item details onto the site
 import App from './App'
 import { ErrorBoundary } from './ErrorBoundary'
+import { startPixel } from './pixel'
 import { startSync } from './sync'
 import './styles.css'
 
 if (location.hash !== '#staff') recordVisit() // Analytics → Traffic
+if (location.hash !== '#staff') startPixel() // Meta Pixel, Kirkuk only (src/pixel.ts)
 
 startSync() // with the shared backend on: this device's orders go to it, and their stages come back
 

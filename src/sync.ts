@@ -1,3 +1,4 @@
+import { pixelServerPurchase } from './pixel'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { applyRemoteStatus, dropClerk, importOrders, markGone, markHeld, markRefused, markSynced, myOrders, retagClerk, setOrderPlacedHook } from './account'
 import type { Discount, Order, ReplenishReason } from './account'
@@ -71,6 +72,7 @@ async function push(sb: SupabaseClient, o: Order) {
   const { error } = await sb.from('orders').insert(toRow(o))
   // 23505: this order is already there (sent, but the page closed before it heard back)
   if (!error || error.code === '23505') markSynced(o.uid!)
+  if (!error) pixelServerPurchase(o.uid, o.branch) // Kirkuk only: Meta's server-side copy of the purchase (src/pixel.ts)
   else if (o.clerk && /jwt|token|auth|PGRST30/i.test(`${error.code} ${error.message}`)) {
     // a Clerk order the database will not take with Clerk's session (Supabase → Third-party auth → Clerk not set up,
     // or the session expired): never leave it stuck, it goes as this device's own order, as before Clerk

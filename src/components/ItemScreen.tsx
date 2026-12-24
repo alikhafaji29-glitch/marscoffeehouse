@@ -11,6 +11,7 @@ import { groupsFor, defaultPicks, extras, summary, timesPicked } from '../custom
 import { itemState, nameOf, useMenuVersion, photoOf, photoStyle } from '../menuAdmin'
 import type { CustGroup, Picks } from '../customize'
 import { MiniCup } from './MiniCup'
+import { pixelView } from '../pixel'
 import { IconCheck } from './Icons'
 import { NUTRIENTS } from '../staff/store'
 import { useS } from '../staff/strings'
@@ -61,6 +62,8 @@ export function ItemScreen({ item, gift = false, deal, onClose, onAdded }: { ite
   const flavor = picks.flavor?.[0] ?? ''
   const facts = meta?.nutrition.find((e) => e.size === (size ?? '') && e.flavor === flavor) ?? meta?.nutrition.find((e) => e.size === (size ?? '') && !e.flavor)
   const nutrition = NUTRIENTS.filter((k) => facts?.[k] !== undefined)
+
+  useEffect(() => { pixelView(item.name, base) }, [item.name]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
