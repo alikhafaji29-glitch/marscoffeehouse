@@ -6,8 +6,12 @@
  * is the order's lasting identity (`uid`), the one a server-side Conversions API event would send too, so Meta counts the
  * two as one (deduplication). No name, phone number or address is ever sent from here.
  *
+ * The server-side copy of Purchase (Meta's Conversions API) is sent by the `meta-capi` function, called from here once the
+ * order is in the database; it reads the order itself, so this page tells it only which order.
+ *
  * The pixel ID is public by nature (it is in every page that carries a pixel). On localhost Meta's script is not loaded:
  * the calls only queue in `window.fbq.queue`, where a test can read them. */
+import { backendKey, backendOn, backendUrl } from './backend'
 import { customerBranch, subscribeStaff } from './staff/store'
 
 const PIXEL_ID = '1684785945470441'
@@ -76,3 +80,18 @@ export const pixelCheckout = (lines: { name: string; price: number; qty: number 
 /** an order is placed: `id` is the order's lasting identity, the event ID a server-side event must repeat */
 export const pixelPurchase = (id: string | undefined, total: number, items: number) =>
   track('Purchase', { content_type: 'product', num_items: items, value: total, currency: CURRENCY }, id)
+
+const cookie = (name: string) => document.cookie.split('; ').find((c) => c.startsWith(name + '='))?.slice(name.length + 1)
+/** The order has reached the database: ask the server to tell Meta too (the same event ID as the pixel's Purchase).
+ *  `test` is a "Test events" code from Events Manager, kept in this browser by `localStorage['mars-pixel-test']`. */
+export function pixelServerPurchase(uid: string | undefined, branch: string | undefined) {
+  if (!uid || branch !== BRANCH || !backendOn || typeof window === 'undefined' || location.hash === '#staff') return
+  let test: string | undefined
+  try { test = localStorage.getItem('mars-pixel-test') || undefined } catch { /* private mode */ }
+  fetch(`${backendUrl}/functions/v1/meta-capi`, {
+    method: 'POST',
+    keepalive: true, // still sent if the customer leaves the page
+    headers: { 'content-type': 'application/json', apikey: backendKey!, authorization: `Bearer ${backendKey}` },
+    body: JSON.stringify({ uid, fbp: cookie('_fbp'), fbc: cookie('_fbc'), url: location.origin + location.pathname, ...(test && { test }) }),
+  }).catch(() => { /* Meta's copy is a bonus: the order itself is safe */ })
+}
