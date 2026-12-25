@@ -45,6 +45,7 @@ export interface Order {
   discount?: Discount // staff gave a discount before sending it out (2026-10-28): `total` is already the price after it
   replenish?: Replenish // a free order staff sent to make up for this customer's earlier order (2026-10-28)
   courier?: string // the delivery company that took it (2026-10-28): set when staff send it to one, or chosen on the card
+  dispatch?: Dispatch // Kirkuk: what Sufyan Delivery's system says about it (2026-12-25); written by the server only
   giftTo?: string // a drink sent to a friend: their number (delivery goes to them, the sender paid)
   branch?: string // the branch picked on the Order screen (staff/store.ts); missing = the first branch
   linePrices?: Record<string, number> // each line's amount, by the line's text, for the printed receipt (2026-12-22); a line staff added later has none
@@ -57,6 +58,12 @@ export interface Order {
   clerk?: string // the Clerk user it was placed under (sent with that session, seen on any device signed in to it)
   gone?: boolean // this device only: the database no longer has it (deleted by the café or the owner): not followed, not shown
   held?: 'limit' // this device only: the backend refused it for now (10 orders an hour from one device); retried
+}
+/** an order at Sufyan Delivery (supabase/functions/sufyan): `test` = only checked, nothing created, no captain called */
+export interface Dispatch {
+  by: 'sufyan'; id?: string; status?: string; captain?: { name?: string; phone?: string } | null
+  fee?: number | null; area?: string | null; area_matched?: string | null; test?: boolean; at: number
+  error?: string | null; cancelled_by?: string | null
 }
 /** a discount staff gave on an active order: 100 %, 50 % or an amount; `before` = the price without it */
 export interface Discount { kind: 'pct' | 'fixed'; value: number; amount: number; before: number }

@@ -11,7 +11,7 @@ import type { ReceiptText } from './receipt'
 import type { Stage } from '../orders'
 import { IconCheck, IconPin } from '../components/Icons'
 import { mapsLink } from '../components/ShareLocation'
-import { applyPreviousPin, askLocation, cancelOrder, mergeOrders, moveOrder, previousPins, readDay, replenishOrder, searchOrders, sendWhatsApp, setCourier, setDiscount } from './remote'
+import { applyPreviousPin, askLocation, cancelOrder, mergeOrders, moveOrder, previousPins, readDay, replenishOrder, searchOrders, sendWhatsApp, setCourier, setDiscount, SUFYAN_BRANCH, atSufyan, sufyan } from './remote'
 import type { PrevPin } from './remote'
 import { useCan } from './rights'
 import { sIn, useS } from './strings'
@@ -377,6 +377,43 @@ function SendToDriver({ o }: { o: Order }) {
   )
 }
 
+/* Sufyan Delivery on a Kirkuk delivery order (owner, 2026-12-25): the order goes to them by itself when staff accept
+ * it (remote.ts); this is the button to send it by hand or again after a change, and what Sufyan says about it since:
+ * looking for a captain, the captain's name and number, picked up, delivered. */
+const SUF_STATES = ['searching', 'captain_assigned', 'at_restaurant', 'picked_up', 'delivered', 'cancelled']
+function SufyanBox({ o, open }: { o: Order; open: boolean }) {
+  const s = useS()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const d = o.dispatch
+  const there = atSufyan(o)
+  const run = async (action: 'send' | 'status') => {
+    setBusy(true); setMsg('')
+    const r = await sufyan(o, action)
+    setBusy(false)
+    // a refusal Sufyan explained is kept on the order and shown below; these are the ones that never reached it
+    if (!r.ok && r.reason === 'not_configured') setMsg(s('sufNotSet'))
+    else if (!r.ok && (r.reason === 'unreachable' || r.reason === 'no_backend' || r.reason === 'not_staff' || r.reason === 'closed')) setMsg(s('sufFailed', { why: r.message || r.reason || '?' }))
+  }
+  const state = d?.status && SUF_STATES.includes(d.status) ? s(`suf_${d.status}` as SKey) : d?.status
+  const by = d?.status === 'cancelled' && (d.cancelled_by === 'restaurant' || d.cancelled_by === 'delivery') ? ` (${s(`sufBy_${d.cancelled_by}` as SKey)})` : ''
+  return (
+    <>
+      {open && <button type="button" className="staff-wa other" disabled={busy} onClick={() => void run('send')}>{busy ? s('sufBusy') : s(there ? 'sufUpdate' : 'sufSend')}</button>}
+      {there && <button type="button" className="staff-wa other" disabled={busy} onClick={() => void run('status')}>{s('sufCheck')}</button>}
+      {msg && <small className="staff-sent staff-wa-failed" role="alert">{msg}</small>}
+      {d?.error && <small className="staff-sent staff-wa-failed" role="alert">{s('sufFailed', { why: d.error })}</small>}
+      {d && !d.error && d.test && <small className="staff-sent">{s('sufTest')}</small>}
+      {d && !d.test && state && <small className="staff-sent"><b>{s('sufHead')}:</b> {state}{by}</small>}
+      {d && !d.test && d.captain?.name && d.status !== 'cancelled' && (
+        <small className="staff-sent">{s('sufCaptain')}: {d.captain.name}{d.captain.phone && <> · <a href={`tel:${d.captain.phone}`} dir="ltr">{d.captain.phone}</a></>}</small>
+      )}
+      {d && !d.error && !!d.area && d.area_matched === null && <small className="staff-sent staff-wa-failed">{s('sufNoArea')}</small>}
+      {d && !d.error && d.fee != null && <small className="staff-sent">{d.area ? `${d.area} · ` : ''}{s('sufFee', { n: iqd(d.fee) })}</small>}
+    </>
+  )
+}
+
 /** the receipt's words for an order, in the dashboard's language (the Print button and auto-print use it) */
 export function useReceiptText(): (o: Order) => ReceiptText {
   const { t, lang } = useLang()
@@ -557,6 +594,7 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
       <div className="staff-acts" role="group">
         <button type="button" className="staff-print" onClick={() => printReceipt(o, receipt(o))}><PrintIcon />{s('printReceipt')}</button>
         {o.fulfil === 'delivery' && !cancelled && isActive(o) && <SendToDriver o={o} />}
+        {backendOn && o.fulfil === 'delivery' && o.branch === SUFYAN_BRANCH && !o.giftTo && (o.dispatch || (!cancelled && isActive(o))) && <SufyanBox o={o} open={!cancelled && isActive(o)} />}
       </div>
       {o.fulfil === 'delivery' && !cancelled && <CourierPick o={o} />}
       {!o.replenish && can('gift') && <ReplenishBox o={o} />}
