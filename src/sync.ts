@@ -1,7 +1,7 @@
 import { pixelServerPurchase } from './pixel'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { applyRemoteStatus, dropClerk, importOrders, markGone, markHeld, markRefused, markSynced, myOrders, retagClerk, setOrderPlacedHook } from './account'
-import type { Discount, Order, ReplenishReason } from './account'
+import type { Discount, Dispatch, Order, ReplenishReason } from './account'
 import { backendOn, clerkOldId, clerkUserId, ensureUser, getClerkClient, getClient } from './backend'
 import { isActive, recentlyCancelled } from './orders'
 import type { Status } from './orders'
@@ -23,6 +23,7 @@ export interface OrderRow {
   wa?: { asked_at?: string; replies?: { kind: string; text?: string; lat?: number; lng?: number; at: string }[] } | null
   discount?: Discount | null
   courier?: string | null
+  dispatch?: Dispatch | null
   free_delivery?: boolean | null
   delivery_fee_due?: boolean | null
   service_fee?: number | null
@@ -56,6 +57,7 @@ export const fromRow = (r: OrderRow): Order => ({
   ...(r.location_from && { locationFrom: r.location_from }),
   ...(r.lang && { lang: r.lang }),
   ...(r.courier && { courier: r.courier }),
+  ...(r.dispatch?.by === 'sufyan' && { dispatch: r.dispatch }),
   ...(r.free_delivery && { freeDelivery: true }),
   ...(r.delivery_fee_due && { deliveryFeeDue: true }),
   ...(r.service_fee && { serviceFee: r.service_fee }),

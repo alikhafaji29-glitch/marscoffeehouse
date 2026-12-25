@@ -169,7 +169,10 @@ export function cancelOrder(o: Order, reason: string) {
     if (!sb) return
     const { error } = await sb.from('orders').update({ status: 'cancelled', cancel_reason: reason }).eq('uid', o.uid!)
     if (error) { console.warn('[backend] could not cancel the order:', error.message); set({ orders: before, error: 'move' }) }
-    else if (state.error === 'move') set({ error: '' })
+    else {
+      if (state.error === 'move') set({ error: '' })
+      if (atSufyan(o)) void sufyan(o, 'cancel') // the captain is called off too (refused by Sufyan once he has picked it up)
+    }
   })
 }
 export function moveOrder(o: Order, stage: Stage) {
@@ -185,8 +188,30 @@ export function moveOrder(o: Order, stage: Stage) {
     if (!sb) return
     const { error } = await sb.from('orders').update({ status: stage }).eq('uid', o.uid!).neq('status', 'cancelled')
     if (error) { console.warn('[backend] could not move the order:', error.message); set({ orders: before, error: 'move' }) }
-    else if (state.error === 'move') set({ error: '' })
+    else {
+      if (state.error === 'move') set({ error: '' })
+      // Kirkuk: an accepted delivery order goes to Sufyan Delivery, which calls a captain (owner, 2026-12-25)
+      if (stage === 'preparing' && o.branch === SUFYAN_BRANCH && o.fulfil === 'delivery' && !o.giftTo && !atSufyan(o)) void sufyan(o, 'send')
+    }
   })
+}
+
+/* Sufyan Delivery ("Al-Hut"), the company that delivers the Kirkuk branch's website orders (owner, 2026-12-25;
+ * supabase/functions/sufyan). The order's state there comes back on the order itself (`dispatch`), live. */
+export const SUFYAN_BRANCH = 'kirkuk'
+/** Sufyan really has this order (a test send does not count) and it is still on its way there */
+export const atSufyan = (o: Order) => !!o.dispatch?.id && !o.dispatch.test && o.dispatch.status !== 'cancelled' && o.dispatch.status !== 'delivered'
+export type SufyanResult = { ok: boolean; reason?: string; message?: string; test?: boolean }
+export async function sufyan(o: Order, action: 'send' | 'cancel' | 'status'): Promise<SufyanResult> {
+  const sb = backendOn && o.uid ? await getClient() : null
+  if (!sb) return { ok: false, reason: 'no_backend' }
+  const { data, error } = await sb.functions.invoke('sufyan', { body: { order_uid: o.uid, action } })
+  if (error) return { ok: false, reason: 'unreachable', message: error.message }
+  const r = data as SufyanResult & { dispatch?: Order['dispatch'] }
+  // on screen at once; the live channel confirms
+  const now = state.orders.find((x) => x.uid === o.uid)
+  if (now && r.dispatch) upsert({ ...now, dispatch: r.dispatch })
+  return r
 }
 
 /** send a delivery order to a driver through the WhatsApp Cloud API (supabase/functions/send-whatsapp). `ok: false`
