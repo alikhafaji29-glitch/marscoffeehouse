@@ -90,6 +90,19 @@ async function push(sb: SupabaseClient, o: Order) {
   }
 }
 
+/* An order this device could not send is never sent late (Erbil, 2026-12-25: two orders that had stayed on a phone for
+ * days went out the moment the site was opened again, and the branch made four combos nobody was waiting for). Past
+ * 15 minutes it is not sent: if the database has it after all (sent, but the page closed before it heard back) it is
+ * followed as usual; if not, the customer is told it did not go through and can order again. */
+const STALE_MS = 15 * 60 * 1000
+async function send(sb: SupabaseClient, o: Order) {
+  if (Date.now() - o.at <= STALE_MS) return push(sb, o)
+  const { data, error } = await sb.from('orders').select('uid').eq('uid', o.uid!).limit(1)
+  if (error) { console.warn('[backend] could not check an old unsent order:', error.message); return } // asked again on the next check
+  if (data?.length) markSynced(o.uid!)
+  else markRefused(o.uid!, 'notsent')
+}
+
 /** the stages of this device's orders, as the database has them now */
 async function pull(sb: SupabaseClient, clerkId: string | null) {
   // the ones on their way, and a recent cancellation whose reason this device has not heard yet; each read by the
@@ -128,7 +141,7 @@ async function run() {
     const cb = await getClerkClient()
     if (cb) {
       if (clerkSeen !== clerkId) { clerkSeen = clerkId; await bringClerkOrders(cb, clerkId) }
-      for (const o of mine.filter((x) => !x.synced && x.clerk === clerkId)) await push(cb, o)
+      for (const o of mine.filter((x) => !x.synced && x.clerk === clerkId)) await send(cb, o)
       await pull(cb, clerkId)
       if (!clerkListening) {
         clerkListening = true
@@ -148,7 +161,7 @@ async function run() {
   if (!waiting.length && !active.length) { startTimer(); return }
   const sb = await getClient()
   if (!sb || !(await ensureUser(sb))) { startTimer(); return } // tried again in 20 seconds (2026-12-23: it was not, and the order stayed on "sending")
-  for (const o of waiting) await push(sb, o)
+  for (const o of waiting) await send(sb, o)
   await pull(sb, null)
   if (!listening) {
     listening = true
