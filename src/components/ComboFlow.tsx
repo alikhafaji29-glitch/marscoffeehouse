@@ -18,6 +18,8 @@ import { PositiveHoursMark } from './PositiveHoursMark'
 import { OrderTracker } from './OrderTracker'
 import { PausedBox } from './PausedBox'
 import { MissingBox, goToMissing } from './MissingBox'
+import { AreaPick } from './AreaPick'
+import { AREA_OTHER, areaFee, areasFor } from '../deliveryAreas'
 import type { Missing } from './MissingBox'
 import { TimeWheel } from './TimeWheel'
 import { nameOf, photoOf, photoStyle } from '../menuAdmin'
@@ -152,6 +154,7 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
   const [name, setName] = useState(() => a?.name ?? savedContact().name ?? '')
   const [phone, setPhone] = useState(() => a?.phone ?? savedContact().phone ?? '')
   const [address, setAddress] = useState(() => a?.address ?? savedContact().address ?? '')
+  const [area, setArea] = useState('') // Kirkuk delivery: the area picked from the list (deliveryAreas.ts)
   const [location, setLocation] = useState<GeoPoint | null>(null) // "Share my location": asked fresh for each order, never remembered
   const [note, setNote] = useState('')
   const [staffNote, setStaffNote] = useState('') // the customer's note for the café
@@ -315,9 +318,10 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
     if (!validPhone(phone)) miss.push('phone')
     // delivery needs the shared pin or a typed address, either one (owner, 2026-10-26; the pin alone was required since 2026-10-23)
     if (delivery && !location && address.trim().length < 5) miss.push('where')
+    if (delivery && areasFor(data.customerBranch).length && !area) miss.push('area')
     if (miss.length) { setMissing(miss); setMissOpen(true); return }
     const arrive = live && !delivery ? arriveAt : 0 // a pre-order's pickup time is its chosen time
-    const res = placeOfferOrder({ total, items: lines, linePrices: linePrices(), name: nm, phone: localPhone(phone), address: delivery ? address.trim() : undefined, location: delivery && location ? location : undefined, offer: { name: offer.name.en, price: offer.price, count: count > 1 ? count : undefined, fee: fee || undefined, pre: !live || undefined, wantAt: !live ? wantAt : undefined }, note: staffNote.trim() || undefined, arriveAt: arrive || undefined })
+    const res = placeOfferOrder({ total, items: lines, linePrices: linePrices(), name: nm, phone: localPhone(phone), address: delivery ? address.trim() : undefined, location: delivery && location ? location : undefined, ...(delivery && area && area !== AREA_OTHER && { area, areaFee: areaFee(data.customerBranch, area) }), offer: { name: offer.name.en, price: offer.price, count: count > 1 ? count : undefined, fee: fee || undefined, pre: !live || undefined, wantAt: !live ? wantAt : undefined }, note: staffNote.trim() || undefined, arriveAt: arrive || undefined })
     if (!res.ok) return
     saveContact({ name: nm, phone: localPhone(phone), address: address.trim() })
     setPlacedId(res.uid ?? res.orderId)
@@ -517,6 +521,7 @@ export function ComboFlow({ offerId, onClose }: { offerId: string; onClose: () =
                       <label><span>{t('deliveryAddress')}</span><textarea rows={2} maxLength={400} value={address} onChange={(e) => { setAddress(e.target.value); setNote(''); if (e.target.value.trim().length >= 5) filled('where') }} placeholder={t('addressHint')} autoComplete="street-address" /></label>
                       <ShareLocation value={location} onChange={(p) => { setLocation(p); setNote(''); if (p) filled('where') }} />
                     </div>
+                    <AreaPick branch={data.customerBranch} value={area} onChange={(v) => { setArea(v); setNote(''); if (v) filled('area') }} address={address} missing={missing.includes('area')} />
                   </>
                   : <p className="combo-hint">{s('comboPickupNote')}</p>}
                 <label><span>{t('orderNoteLabel')}</span><textarea rows={2} maxLength={300} value={staffNote} onChange={(e) => setStaffNote(e.target.value)} placeholder={t('orderNotePh')} /></label>

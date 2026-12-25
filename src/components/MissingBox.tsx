@@ -10,8 +10,8 @@ import type { SKey } from '../staff/strings'
  * shared map pin is required (owner, 2026-10-23); the written address is an optional extra. Positive Hours takes either
  * (owner, 2026-10-26): `where` = neither a typed address nor the pin.
  */
-export type Missing = 'name' | 'phone' | 'place' | 'where' | 'when' | 'arrive'
-const WORDS: Record<Missing, SKey> = { name: 'missName', phone: 'missPhone', place: 'missPlace', where: 'missWhere', when: 'missWhen', arrive: 'missArrive' }
+export type Missing = 'name' | 'phone' | 'place' | 'where' | 'area' | 'when' | 'arrive'
+const WORDS: Record<Missing, SKey> = { name: 'missName', phone: 'missPhone', place: 'missPlace', where: 'missWhere', area: 'missArea', when: 'missWhen', arrive: 'missArrive' }
 
 /** the first missing field, brought into view and focused */
 export function goToMissing(first: Missing | undefined) {

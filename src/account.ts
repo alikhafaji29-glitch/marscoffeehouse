@@ -74,7 +74,7 @@ export interface Replenish { ofUid?: string; ofCode: string; reason: ReplenishRe
 /** something a customer sent on WhatsApp after the location request: a text, a voice note, a photo… or a second pin */
 export interface WaReply { kind: string; text?: string; lat?: number; lng?: number; at: number }
 export interface GeoPoint { lat: number; lng: number; acc?: number } // acc: the phone's own accuracy estimate, metres
-export interface Delivery { phone: string; address: string; location?: GeoPoint } // location: the pin from "Share my location"
+export interface Delivery { phone: string; address: string; location?: GeoPoint; area?: string; fee?: number } // location: the pin from "Share my location"; area + fee: Kirkuk's delivery area and its fee (deliveryAreas.ts, 2026-12-25)
 export interface Account {
   phone: string
   name: string
@@ -318,9 +318,9 @@ const saveGuest = () => {
 }
 /** A combo order, or the cart's order from a customer who is not signed in (owner, 2026-10-22): on the signed-in account when
  *  there is one (points are earned), otherwise as a guest order (name + phone). Cash on delivery / at pickup. */
-export function placeOfferOrder(o: { total: number; items: string[]; name: string; phone: string; address?: string; location?: GeoPoint; offer?: NonNullable<Order['offer']>; note?: string; arriveAt?: number; freeDelivery?: boolean; deliveryFeeDue?: boolean; serviceFee?: number; linePrices?: Record<string, number> }): PayResult {
+export function placeOfferOrder(o: { total: number; items: string[]; name: string; phone: string; address?: string; location?: GeoPoint; area?: string; areaFee?: number; offer?: NonNullable<Order['offer']>; note?: string; arriveAt?: number; freeDelivery?: boolean; deliveryFeeDue?: boolean; serviceFee?: number; linePrices?: Record<string, number> }): PayResult {
   // address undefined = pickup; a delivery may carry a typed address, a shared pin, or both
-  const delivery: Delivery | undefined = o.address !== undefined ? { phone: o.phone, address: o.address, location: o.location } : undefined
+  const delivery: Delivery | undefined = o.address !== undefined ? { phone: o.phone, address: o.address, location: o.location, ...(o.area && { area: o.area }), ...(o.areaFee && { fee: o.areaFee }) } : undefined
   const customer = { name: o.name, phone: o.phone }
   if (account && session) return placeOrder(o.total, o.items, 'pickup', delivery, undefined, { ...(o.offer && { offer: o.offer }), customer, ...(o.note && { note: o.note }), ...(o.arriveAt && { arriveAt: o.arriveAt }), ...(o.freeDelivery && { freeDelivery: true }), ...(o.deliveryFeeDue && { deliveryFeeDue: true }), ...(o.serviceFee && { serviceFee: o.serviceFee }), ...(o.linePrices && { linePrices: o.linePrices }) })
   const orderId = 'M' + Date.now().toString().slice(-6)

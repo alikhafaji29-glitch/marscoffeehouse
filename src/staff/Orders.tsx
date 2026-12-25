@@ -11,7 +11,7 @@ import type { ReceiptText } from './receipt'
 import type { Stage } from '../orders'
 import { IconCheck, IconPin } from '../components/Icons'
 import { mapsLink } from '../components/ShareLocation'
-import { applyPreviousPin, askLocation, cancelOrder, mergeOrders, moveOrder, previousPins, readDay, replenishOrder, searchOrders, sendWhatsApp, setCourier, setDiscount, SUFYAN_BRANCH, atSufyan, sufyan } from './remote'
+import { applyPreviousPin, askLocation, cancelOrder, mergeOrders, moveOrder, previousPins, readDay, replenishOrder, searchOrders, sendWhatsApp, setAreaFee, setCourier, setDiscount, SUFYAN_BRANCH, atSufyan, sufyan } from './remote'
 import type { PrevPin } from './remote'
 import { useCan } from './rights'
 import { sIn, useS } from './strings'
@@ -19,6 +19,7 @@ import type { SKey } from './strings'
 import { ALL_ITEMS } from '../menu'
 import { nameOf } from '../menuAdmin'
 import { backendOn } from '../backend'
+import { AREA_FEES, areasFor } from '../deliveryAreas'
 import { I } from './ui'
 import { Dispatch } from './Dispatch'
 
@@ -596,6 +597,15 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
         {o.fulfil === 'delivery' && !cancelled && isActive(o) && <SendToDriver o={o} />}
         {backendOn && o.fulfil === 'delivery' && o.branch === SUFYAN_BRANCH && !o.giftTo && (o.dispatch || (!cancelled && isActive(o))) && <SufyanBox o={o} open={!cancelled && isActive(o)} />}
       </div>
+      {o.fulfil === 'delivery' && !o.giftTo && areasFor(o.branch).length > 0 && (
+        <label className={'staff-courier' + (o.delivery?.fee ? '' : ' none')}>
+          <span>{s('areaOn')}: <b dir="auto">{o.delivery?.area || s('areaNotGiven')}</b> · {s('areaFeeLabel')}</span>
+          <select value={o.delivery?.fee ?? 0} disabled={!backendOn || cancelled || o.status === 'delivered'} onChange={(e) => setAreaFee(o, Number(e.target.value))}>
+            <option value={0}>{s('courierNone')}</option>
+            {AREA_FEES.map((f) => <option key={f} value={f}>{iqd(f)} IQD</option>)}
+          </select>
+        </label>
+      )}
       {o.fulfil === 'delivery' && !cancelled && <CourierPick o={o} />}
       {!o.replenish && can('gift') && <ReplenishBox o={o} />}
       {cancelled && <p className="staff-cancel-reason"><b>{t('cancelReason')}:</b> {reasonText(o.cancelReason, t)}</p>}

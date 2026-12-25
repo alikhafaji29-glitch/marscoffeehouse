@@ -229,6 +229,18 @@ export function setCourier(o: Order, courier: string) {
     if (error) console.warn('[backend] delivery company not saved:', error.message)
   })
 }
+/** the delivery fee of an order's area, changed by staff on the card (1,000 / 2,000 / 3,000; 0 = not set); Kirkuk, 2026-12-25 */
+export function setAreaFee(o: Order, fee: number) {
+  if (!o.delivery || (o.delivery.fee ?? 0) === fee) return
+  const next: Order = { ...o, delivery: { ...o.delivery, fee: fee || undefined } }
+  if (!backendOn || !o.uid) return
+  upsert(next) // at once; the live channel confirms
+  void getClient().then(async (sb) => {
+    if (!sb) return
+    const { error } = await sb.from('orders').update({ area_fee: fee || null }).eq('uid', o.uid!)
+    if (error) { console.warn('[backend] delivery fee not saved:', error.message); upsert(o) }
+  })
+}
 /** delivered delivery orders of a branch placed between two times, for the Deliveries report (2026-10-28): straight from
  *  the database, since the dashboard itself keeps only the latest orders; null = could not read */
 export async function deliveredOrders(branch: string, from: number, to: number): Promise<Order[] | null> {

@@ -24,6 +24,8 @@ export interface OrderRow {
   discount?: Discount | null
   courier?: string | null
   dispatch?: Dispatch | null
+  area?: string | null
+  area_fee?: number | null
   free_delivery?: boolean | null
   delivery_fee_due?: boolean | null
   service_fee?: number | null
@@ -45,13 +47,15 @@ export const toRow = (o: Order) => ({
   ...(o.deliveryFeeDue && { delivery_fee_due: true }),
   ...(o.serviceFee && { service_fee: o.serviceFee }),
   ...(o.linePrices && { line_prices: o.linePrices }),
+  ...(o.delivery?.area && { area: o.delivery.area.slice(0, 80) }),
+  ...(o.delivery?.fee && { area_fee: o.delivery.fee }),
 })
 export const fromRow = (r: OrderRow): Order => ({
   id: r.code, uid: r.uid, synced: true, at: Date.parse(r.created_at), total: r.total, items: r.items, points: r.points, pay: r.pay,
   status: r.status, history: r.history ?? [], cancelReason: r.cancel_reason ?? undefined,
   customer: r.customer_name || r.customer_phone ? { name: r.customer_name ?? '', phone: r.customer_phone ?? '' } : undefined,
   fulfil: r.fulfil,
-  delivery: r.fulfil === 'delivery' ? { phone: r.delivery_phone ?? r.customer_phone ?? '', address: r.address ?? '', location: r.location ?? undefined } : undefined,
+  delivery: r.fulfil === 'delivery' ? { phone: r.delivery_phone ?? r.customer_phone ?? '', address: r.address ?? '', location: r.location ?? undefined, ...(r.area && { area: r.area }), ...(r.area_fee && { fee: r.area_fee }) } : undefined,
   giftTo: r.gift_to ?? undefined, branch: r.branch, offer: r.offer ?? undefined, note: r.note ?? undefined,
   arriveAt: r.arrive_at ? Date.parse(r.arrive_at) : undefined,
   ...(r.location_from && { locationFrom: r.location_from }),

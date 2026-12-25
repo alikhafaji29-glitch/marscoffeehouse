@@ -22,6 +22,9 @@
 //           twice never makes two orders.
 //   cancel  POST /v1/orders/{ref}/cancel (refused by Sufyan once the captain has picked it up)
 //   status  GET /v1/orders/{ref}: what Sufyan says now, for a notification that went missing
+// and two with no order, for Kirkuk's staff and the owner:
+//   ping     GET /v1/ping: is the key right, which restaurant it belongs to, where Sufyan sends its notifications
+//   webhook  POST /v1/webhook: tells Sufyan to send its notifications to sufyan-webhook
 // What comes back is kept on the order (orders.dispatch), which only this function and sufyan-webhook can write.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -41,17 +44,19 @@ type OrderRow = {
   uid: string; code: string; branch: string; customer_name: string | null; customer_phone: string | null; delivery_phone: string | null
   address: string | null; location: { lat: number; lng: number } | null; items: string[]; total: number; pay: string | null
   fulfil: string; status: string; note: string | null; courier: string | null; replenish: unknown | null
+  area: string | null; area_fee: number | null // the area the customer picked from Sufyan's price list, and its fee (staff can change the fee)
   dispatch: Dispatch | null
 }
 export type Dispatch = {
   by: 'sufyan'; id?: string; status?: string; status_ar?: string; captain?: { name?: string; phone?: string } | null
   fee?: number | null; area?: string | null; area_matched?: string | null; test?: boolean; at: number
   error?: string | null; cancelled_by?: string | null
+  reply?: unknown // a test send only: Sufyan's whole answer, to see how it reads the address and prices the trip
 }
 type HutReply = {
   ok?: boolean; order_id?: string; status?: string; status_ar?: string; duplicate?: boolean
   area?: string | null; area_matched?: string | null; delivery_fee?: number | null; captain?: { name?: string; phone?: string } | null
-  cancelled_by?: string | null; error?: { code?: string; message?: string; message_ar?: string; field?: string }
+  cancelled_by?: string | null; restaurant?: unknown; webhook?: unknown; preview?: HutReply; error?: { code?: string; message?: string; message_ar?: string; field?: string }
 }
 
 /** Iraqi mobiles as Sufyan wants them: 0750 123 4567, 750 123 4567, +964 750… → 07501234567 */
@@ -80,6 +85,8 @@ function payload(o: OrderRow, test: boolean) {
     ...(whole ? { items: lines } : { details: (o.items ?? []).join('\n').slice(0, 2000) }),
     // what the captain takes at the door: nothing for an order paid by wallet, or a free one sent to make up for another
     total: o.pay === 'wallet' || o.replenish ? 0 : Math.max(0, Math.round(o.total)),
+    ...(o.area && { area: o.area }),
+    ...(o.area_fee && { delivery_fee: o.area_fee }),
     ...(o.location && { location: { lat: o.location.lat, lng: o.location.lng } }),
     ...(o.note && { notes: o.note.slice(0, 500) }),
     ...(test && { test: true }),
@@ -97,8 +104,9 @@ Deno.serve(async (req: Request) => {
   if (!auth.startsWith('Bearer ')) return json(401, { ok: false, reason: 'not_signed_in' })
   let body: { order_uid?: string; action?: string }
   try { body = await req.json() } catch { return json(400, { ok: false, reason: 'bad_request' }) }
-  const action = body.action === 'cancel' || body.action === 'status' ? body.action : 'send'
-  if (!body.order_uid || !/^[0-9a-f-]{36}$/i.test(body.order_uid)) return json(400, { ok: false, reason: 'bad_request' })
+  const action = body.action === 'cancel' || body.action === 'status' || body.action === 'ping' || body.action === 'webhook' ? body.action : 'send'
+  const noOrder = action === 'ping' || action === 'webhook'
+  if (!noOrder && (!body.order_uid || !/^[0-9a-f-]{36}$/i.test(body.order_uid))) return json(400, { ok: false, reason: 'bad_request' })
 
   // read as the caller, so the database's row rules apply
   const apikey = Deno.env.get('SUPABASE_ANON_KEY') || req.headers.get('apikey') || ''
@@ -110,21 +118,8 @@ Deno.serve(async (req: Request) => {
   if (!u?.user || u.user.is_anonymous) return json(403, { ok: false, reason: 'not_staff' })
   const { data: staff } = await sb.from('staff').select('branch').eq('user_id', u.user.id).maybeSingle()
   if (!staff) return json(403, { ok: false, reason: 'not_staff' })
-  const { data: o } = await sb.from('orders')
-    .select('uid,code,branch,customer_name,customer_phone,delivery_phone,address,location,items,total,pay,fulfil,status,note,courier,replenish,dispatch')
-    .eq('uid', body.order_uid).maybeSingle<OrderRow>()
-  if (!o || (staff.branch && staff.branch !== o.branch)) return json(404, { ok: false, reason: 'no_order' })
-  if (o.branch !== BRANCH) return json(200, { ok: false, reason: 'branch' })
-  if (o.fulfil !== 'delivery') return json(200, { ok: false, reason: 'not_delivery' })
-
   const key = Deno.env.get('SUFYAN_API_KEY')
-  if (!key) return json(200, { ok: false, reason: 'not_configured' })
   const live = Deno.env.get('SUFYAN_LIVE') === '1'
-  const had = o.dispatch?.by === 'sufyan' && !o.dispatch.test && !!o.dispatch.id // Sufyan really has this order
-  if (action === 'send' && (o.status === 'delivered' || o.status === 'cancelled')) return json(200, { ok: false, reason: 'closed' })
-  if (action !== 'send' && !had) return json(200, { ok: false, reason: 'not_sent' })
-
-  const ref = encodeURIComponent(o.code)
   const call = async (method: string, path: string, data?: unknown): Promise<{ status: number; res: HutReply }> => {
     try {
       const r = await fetch(BASE + path, {
@@ -138,12 +133,37 @@ Deno.serve(async (req: Request) => {
       return { status: 0, res: { ok: false, error: { code: 'unreachable', message: String((e as Error)?.message ?? e) } } }
     }
   }
-  const { status, res } =
+  if (noOrder) {
+    if (staff.branch && staff.branch !== BRANCH) return json(403, { ok: false, reason: 'not_staff' })
+    if (!key) return json(200, { ok: false, reason: 'not_configured' })
+    const ours = `${Deno.env.get('SUPABASE_URL')}/functions/v1/sufyan-webhook`
+    const { status, res } = action === 'webhook' ? await call('POST', '/v1/webhook', { url: ours }) : await call('GET', '/v1/ping')
+    const good = status >= 200 && status < 300 && res.ok !== false
+    return json(200, {
+      ok: good, live, secret: !!Deno.env.get('SUFYAN_WEBHOOK_SECRET'), restaurant: res.restaurant ?? null, webhook: res.webhook ?? null, ours,
+      ...(!good && { reason: res.error?.code ?? `http_${status}`, message: (res.error?.message_ar || res.error?.message || '').slice(0, 300) }),
+    })
+  }
+  const { data: o } = await sb.from('orders')
+    .select('uid,code,branch,customer_name,customer_phone,delivery_phone,address,location,items,total,pay,fulfil,status,note,courier,replenish,dispatch,area,area_fee')
+    .eq('uid', body.order_uid).maybeSingle<OrderRow>()
+  if (!o || (staff.branch && staff.branch !== o.branch)) return json(404, { ok: false, reason: 'no_order' })
+  if (o.branch !== BRANCH) return json(200, { ok: false, reason: 'branch' })
+  if (o.fulfil !== 'delivery') return json(200, { ok: false, reason: 'not_delivery' })
+
+  if (!key) return json(200, { ok: false, reason: 'not_configured' })
+  const had = o.dispatch?.by === 'sufyan' && !o.dispatch.test && !!o.dispatch.id // Sufyan really has this order
+  if (action === 'send' && (o.status === 'delivered' || o.status === 'cancelled')) return json(200, { ok: false, reason: 'closed' })
+  if (action !== 'send' && !had) return json(200, { ok: false, reason: 'not_sent' })
+
+  const ref = encodeURIComponent(o.code)
+  const { status, res: whole } =
     action === 'cancel' ? await call('POST', `/v1/orders/${ref}/cancel`, { reason: 'ألغاه المطعم' })
     : action === 'status' ? await call('GET', `/v1/orders/${ref}`)
     : had ? await call('PUT', `/v1/orders/${ref}`, payload(o, false))
     : await call('POST', '/v1/orders', payload(o, !live))
 
+  const res: HutReply = whole.preview ? { ...whole, ...whole.preview } : whole // a test send answers one level down
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
   const good = status >= 200 && status < 300 && res.ok !== false
   const why = good ? null : (res.error?.message_ar || res.error?.message || res.error?.code || `HTTP ${status}`).slice(0, 300)
@@ -166,6 +186,7 @@ Deno.serve(async (req: Request) => {
         error: null,
       }
     : { ...before, by: 'sufyan', ...(!had && !live && { test: true }), at: Date.now(), error: why }
+  if (dispatch.test) { const raw = JSON.stringify(whole); dispatch.reply = raw.length <= 6000 ? whole : raw.slice(0, 6000) }
   const patch: Record<string, unknown> = { dispatch }
   // a real order Sufyan took: it is theirs in the Deliveries report, unless staff already named another company
   if (good && action === 'send' && live && !o.courier) patch.courier = COURIER

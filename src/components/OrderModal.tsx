@@ -11,6 +11,8 @@ import { ShareLocation, mapsLink } from './ShareLocation'
 import { OrderTracker } from './OrderTracker'
 import { TimeWheel } from './TimeWheel'
 import { MissingBox, goToMissing } from './MissingBox'
+import { AreaPick } from './AreaPick'
+import { AREA_OTHER, areaFee, areasFor } from '../deliveryAreas'
 import type { Missing } from './MissingBox'
 import { settingsFor } from '../staff/store'
 import { PausedBox } from './PausedBox'
@@ -52,6 +54,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const guestMode = !a && total > 0
   const mine = useMyOrders()
   const [location, setLocation] = useState<GeoPoint | null>(null)
+  const [area, setArea] = useState('') // Kirkuk delivery: the area picked from the list ('' not yet, AREA_OTHER not in the list)
   const [arriveAt, setArriveAt] = useState(0) // a pickup: when the customer will arrive (ms; owner, 2026-10-22)
   // Coffee of the day is for pickup only (owner, 2026-10-22): an order holding one is picked up, at a time on the wheel
   const pickupOnly = lines.some((l) => l.opts?.includes('Coffee of the day'))
@@ -67,6 +70,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
     // delivery needs the shared pin or a typed address, either one, as in Positive Hours (owner, 2026-10-29: "orders from
     // menu requires location, not like positive hours"; the pin alone was required since 2026-10-23)
     if (how === 'delivery' && !location && address.trim().length < 5) miss.push('where')
+    if (how === 'delivery' && areasFor(customerBranch).length && !area) miss.push('area')
     if (miss.length) { setMissing(miss); setMissOpen(true); return false }
     return true
   }
@@ -101,7 +105,8 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
   const details = (): Delivery | undefined | null => {
     if (!check()) return null
     if (how !== 'delivery') return undefined
-    return { phone: localPhone(phone), address: address.trim(), location: location ?? undefined }
+    const picked = area && area !== AREA_OTHER ? { area, fee: areaFee(customerBranch, area) } : {}
+    return { phone: localPhone(phone), address: address.trim(), location: location ?? undefined, ...picked }
   }
   const payWallet = () => {
     unlockAudio() // this tap lets the order's status sounds play later
@@ -116,7 +121,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
     const d = details(); if (d === null) return
     if (guestMode) {
       saveContact({ name: name.trim(), phone: localPhone(phone), ...(d && { address: d.address }) })
-      const res = placeOfferOrder({ total: grand, items: itemLines(), name: name.trim(), phone: localPhone(phone), address: d ? d.address : undefined, location: d?.location, note: staffNote.trim() || undefined, arriveAt: d ? undefined : arriveAt, freeDelivery: !!d && freeDel, deliveryFeeDue: !!d && feeDue, serviceFee: svc, linePrices: linePrices() })
+      const res = placeOfferOrder({ total: grand, items: itemLines(), name: name.trim(), phone: localPhone(phone), address: d ? d.address : undefined, location: d?.location, area: d?.area, areaFee: d?.fee, note: staffNote.trim() || undefined, arriveAt: d ? undefined : arriveAt, freeDelivery: !!d && freeDel, deliveryFeeDue: !!d && feeDue, serviceFee: svc, linePrices: linePrices() })
       if (!res.ok) return
       clear()
       setPaid(res)
@@ -199,6 +204,7 @@ export function OrderModal({ onClose }: { onClose: () => void }) {
                     </label>
                     <ShareLocation value={location} onChange={(p) => { setLocation(p); setNote(''); if (p) filled('where') }} />
                     </div>
+                    <AreaPick branch={customerBranch} value={area} onChange={(v) => { setArea(v); setNote(''); if (v) filled('area') }} address={address} missing={missing.includes('area')} />
                   </div>
                 )}
                 {how === 'pickup' && (() => { const now = clockNow().getTime(); return (
