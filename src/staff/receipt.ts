@@ -80,8 +80,21 @@ ${o.delivery?.address ? `<hr><p><b>${esc(L.deliverTo)}:</b></p><p>${esc(o.delive
 // one print window at a time: several orders arriving together print one after the other
 let queue: Promise<void> = Promise.resolve()
 
+// Inside one of the Mars apps the app prints the page itself, on the Sunmi's built-in printer (MarsAndroid.printHtml).
+// The staff app also catches the hidden frame's print() below, but the till (Mars POS) shows this screen inside a frame of
+// its own page, where that catch cannot reach, so receipts did not print there (owner, 2026-12-26). Asking the app
+// directly works in both.
+type AppBridge = { printHtml?: (html: string, title: string) => void }
+const appBridge = (): AppBridge | undefined => (window as unknown as { MarsAndroid?: AppBridge }).MarsAndroid
+
 export function printReceipt(o: Order, L: ReceiptText): Promise<void> {
   queue = queue.then(() => new Promise<void>((done) => {
+    const app = appBridge()
+    if (app?.printHtml) {
+      try { app.printHtml(receiptHtml(o, L), `Mars ${o.id}`) } catch { /* the app could not take it: nothing else to try in a WebView */ }
+      setTimeout(done, 2000) // room for the printer between two receipts
+      return
+    }
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
