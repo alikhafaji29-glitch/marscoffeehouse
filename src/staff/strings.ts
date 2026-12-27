@@ -212,6 +212,7 @@ const S = {
   r30: ['30 Days', '30 يوماً', '30 ڕۆژ'],
   r90: ['90 Days', '90 يوماً', '90 ڕۆژ'],
   rAll: ['All Time', 'كل الفترات', 'هەموو کات'],
+  anFrom: ['From', 'من', 'لە'], anTo: ['To', 'إلى', 'بۆ'],
   exportCsv: ['Export CSV', 'تصدير CSV', 'هەناردەی CSV'],
   csvCopied: ['CSV copied', 'تم نسخ CSV', 'CSV کۆپی کرا'],
   sales: ['Sales', 'المبيعات', 'فرۆشتن'],

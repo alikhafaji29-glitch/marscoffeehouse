@@ -10,6 +10,9 @@ import type { StaffData } from './store'
 export interface Row { at: number; total: number; items: { name: string; qty: number }[]; delivery: boolean; done: boolean; wallet: boolean; combo?: boolean }
 export type Range = 'today' | '7' | '30' | '90' | 'all'
 export const RANGES: Range[] = ['today', '7', '30', '90', 'all']
+/** chosen dates in place of a range (owner's notebook, 2026-12-27: "website analytics add date filter from–to"): the
+ * start of the first day and the end of the last, already cut at now */
+export interface Span { from: number; to: number }
 const DAY = 86400000
 export const dayKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export const startOf = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -39,10 +42,11 @@ export interface Summary {
   top: { label: string; value: number }[]
   cats: { id: string; value: number }[]
 }
-export function summarize(rows: Row[], range: Range, now: number): Summary {
-  const from = rangeStart(range, now, rows.length ? Math.min(...rows.map((r) => r.at)) : undefined)
-  const inRange = rows.filter((r) => r.at >= from && r.at <= now)
-  const days = Math.round((startOf(now) - from) / DAY) + 1
+export function summarize(rows: Row[], range: Range, now: number, span?: Span): Summary {
+  const from = span ? span.from : rangeStart(range, now, rows.length ? Math.min(...rows.map((r) => r.at)) : undefined)
+  const to = span ? span.to : now
+  const inRange = rows.filter((r) => r.at >= from && r.at <= to)
+  const days = Math.round((startOf(to) - from) / DAY) + 1
   const perDay = Array.from({ length: days }, (_, i) => ({ day: from + i * DAY, orders: 0, revenue: 0 }))
   const perHour = Array<number>(24).fill(0)
   const units = new Map<string, number>()
@@ -72,10 +76,10 @@ export function summarize(rows: Row[], range: Range, now: number): Summary {
 }
 
 export interface Traffic { total: number; avg: number; best: { day: string; n: number } | null; sources: { label: string; value: number; share: number }[]; perDay: { day: number; n: number }[] }
-export function traffic(visits: StaffData['visits'], range: Range, now: number): Traffic {
+export function traffic(visits: StaffData['visits'], range: Range, now: number, span?: Span): Traffic {
   const keys = Object.keys(visits).sort()
-  const from = rangeStart(range, now, keys.length ? new Date(keys[0] + 'T00:00').getTime() : undefined)
-  const days = Math.round((startOf(now) - from) / DAY) + 1
+  const from = span ? span.from : rangeStart(range, now, keys.length ? new Date(keys[0] + 'T00:00').getTime() : undefined)
+  const days = Math.round((startOf(span ? span.to : now) - from) / DAY) + 1
   const perDay = Array.from({ length: days }, (_, i) => ({ day: from + i * DAY, n: 0 }))
   const src = new Map<string, number>()
   let total = 0
