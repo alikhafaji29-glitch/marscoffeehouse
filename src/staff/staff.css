@@ -577,3 +577,9 @@ button.d-chip.on { background: var(--d-ink); color: #fff; }
 
 /* Website → Add to your order: one row per item */
 .d-lastadd em { color: #b3261e; font-style: normal; }
+
+/* Analytics: chosen dates beside the range buttons */
+.d-dates { display: inline-flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: center; }
+.d-dates label { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--d-mute); font-size: 0.9rem; }
+.d-dates input { border: 1px solid var(--d-line); border-radius: 0.7rem; padding: 0.45rem 0.6rem; background: #fff; font: inherit; color: inherit; }
+.d-dates.on input { border-color: var(--d-navy, #002F6D); }

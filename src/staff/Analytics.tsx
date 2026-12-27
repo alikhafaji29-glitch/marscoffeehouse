@@ -10,7 +10,7 @@ import { RANGES, dayKey, rangeStart, rowsFromOrders, stepTimes, summarize, toCsv
 import type { StepKey } from './stats'
 import { backendOn } from '../backend'
 import { ordersInRange } from './remote'
-import type { Range } from './stats'
+import type { Range, Span } from './stats'
 import { useStaff } from './store'
 import { useS } from './strings'
 import type { SKey } from './strings'
@@ -38,15 +38,24 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
   // counted short until 2026-11-23); the orders already on screen are laid over it, so a new order shows at once
   const [fetched, setFetched] = useState<{ key: string; list: Order[] } | null>(null)
   const today = dayKey(now)
-  const key = `${data.branch}|${range}|${today}`
+  // chosen dates in place of a range: both filled and in order, or the range buttons count
+  const [dates, setDates] = useState({ from: '', to: '' })
+  const span = useMemo<Span | null>(() => {
+    if (!dates.from || !dates.to || dates.from > dates.to || dates.from > today) return null
+    const from = new Date(dates.from + 'T00:00').getTime(), end = new Date(dates.to + 'T23:59:59.999').getTime()
+    return isNaN(from) || isNaN(end) ? null : { from, to: Math.min(end, now) }
+  }, [dates, today, now])
+  const spanKey = span ? `${dates.from}>${dates.to}` : ''
+  const key = `${data.branch}|${spanKey || range}|${today}`
   useEffect(() => {
     if (!backendOn) return
     let off = false
-    const from = range === 'all' ? 0 : rangeStart(range, Date.now())
+    const picked = spanKey ? { from: new Date(dates.from + 'T00:00').getTime(), to: new Date(dates.to + 'T23:59:59.999').getTime() } : null
+    const from = picked ? picked.from : range === 'all' ? 0 : rangeStart(range, Date.now())
     // a pre-order counts on the day it is for, so one placed just before the period can belong to it
-    void ordersInRange(data.branch, Math.max(0, from - PRE_AHEAD), Date.now() + 60000).then((list) => { if (!off && list) setFetched({ key, list }) })
+    void ordersInRange(data.branch, Math.max(0, from - PRE_AHEAD), picked ? Math.min(picked.to, Date.now() + 60000) : Date.now() + 60000).then((list) => { if (!off && list) setFetched({ key, list }) })
     return () => { off = true }
-  }, [key, data.branch, range])
+  }, [key, data.branch, range, spanKey, dates.from, dates.to])
   const loading = backendOn && fetched?.key !== key
   const orders = useMemo(() => {
     if (!fetched || fetched.key !== key) return live
@@ -55,17 +64,18 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
     return [...live, ...fetched.list.filter((o) => !seen.has(id(o)))]
   }, [fetched, key, live])
   const steps = useMemo(() => {
-    const from = rangeStart(range, now, orders.length ? Math.min(...orders.map(countAt)) : undefined)
-    return stepTimes(orders, how, from, now)
-  }, [orders, how, range, now])
+    const from = span ? span.from : rangeStart(range, now, orders.length ? Math.min(...orders.map(countAt)) : undefined)
+    return stepTimes(orders, how, from, span ? span.to : now)
+  }, [orders, how, range, now, span])
   const single = (k: StepKey) => k !== 'total' && k !== 'out' && k !== 'road' // the bars compare the shop's own steps
   const slowest = Math.max(1, ...steps.steps.filter((x) => single(x.key)).map((x) => x.avg))
   const headline = steps.steps.find((x) => x.key === (how === 'delivery' ? 'out' : 'total'))
   // replenishments are free orders sent to make up for another (2026-10-28): not sales, so not in orders, revenue or items
   const rows = useMemo(() => rowsFromOrders(orders.filter((o) => !o.replenish)), [orders])
   const given = useMemo(() => {
-    const from = rangeStart(range, now, orders.length ? Math.min(...orders.map(countAt)) : undefined)
-    const inRange = orders.filter((o) => countAt(o) >= from && countAt(o) <= now && !isCancelled(o))
+    const from = span ? span.from : rangeStart(range, now, orders.length ? Math.min(...orders.map(countAt)) : undefined)
+    const to = span ? span.to : now
+    const inRange = orders.filter((o) => countAt(o) >= from && countAt(o) <= to && !isCancelled(o))
     const reps = inRange.filter((o) => o.replenish)
     const disc = inRange.filter((o) => o.discount)
     return {
@@ -74,11 +84,12 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
       disc: disc.length,
       off: disc.reduce((n, o) => n + o.discount!.amount, 0),
     }
-  }, [orders, range, now])
+  }, [orders, range, now, span])
   const visits = data.visits
-  const sum = useMemo(() => summarize(rows, range, now), [rows, range, now])
-  const tr = useMemo(() => traffic(visits, range, now), [visits, range, now])
-  const hourly = range === 'today'
+  const sum = useMemo(() => summarize(rows, range, now, span ?? undefined), [rows, range, now, span])
+  const tr = useMemo(() => traffic(visits, range, now, span ?? undefined), [visits, range, now, span])
+  const hourly = span ? dates.from === dates.to : range === 'today' // one day reads by the hour
+  const rangeName = span ? (dates.from === dates.to ? dates.from : `${dates.from} – ${dates.to}`) : s(RANGE_LABEL[range])
 
   const exportCsv = () => {
     const csv = toCsv(sum)
@@ -86,7 +97,7 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
     try {
       const a = document.createElement('a')
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-      a.download = `mars-analytics-${dayKey(now)}.csv`
+      a.download = `mars-analytics-${span ? `${dates.from}_${dates.to}` : dayKey(now)}.csv`
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 2000)
     } catch { /* clipboard only */ }
@@ -97,7 +108,11 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
     <>
       <div className="d-toolbar">
         <div className="d-seg" role="tablist" aria-label={s('range')}>
-          {RANGES.map((r) => <button key={r} role="tab" aria-selected={r === range} className={r === range ? 'on' : ''} onClick={() => setRange(r)}>{s(RANGE_LABEL[r])}</button>)}
+          {RANGES.map((r) => <button key={r} role="tab" aria-selected={!span && r === range} className={!span && r === range ? 'on' : ''} onClick={() => { setRange(r); setDates({ from: '', to: '' }) }}>{s(RANGE_LABEL[r])}</button>)}
+        </div>
+        <div className={'d-dates' + (span ? ' on' : '')}>
+          <label>{s('anFrom')}<input type="date" value={dates.from} max={dates.to && dates.to < today ? dates.to : today} onChange={(e) => setDates({ from: e.target.value, to: dates.to || e.target.value })} /></label>
+          <label>{s('anTo')}<input type="date" value={dates.to} min={dates.from || undefined} max={today} onChange={(e) => setDates({ from: dates.from || e.target.value, to: e.target.value })} /></label>
         </div>
         <button type="button" className="d-btn outline" onClick={exportCsv}><I.download />{copied ? s('csvCopied') : s('exportCsv')}</button>
       </div>
@@ -180,7 +195,7 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
         <Card title={s('trafficSources')}>
           <Bars rows={tr.sources.map((x) => ({ ...x, color: SOURCE_COLOR[x.label] }))} empty={s('noVisits')} />
         </Card>
-        <Card title={s('dailyVisits')} sub={s(RANGE_LABEL[range])}>
+        <Card title={s('dailyVisits')} sub={rangeName}>
           {tr.total
             ? <Columns data={tr.perDay.map((d) => ({ label: shortDay(d.day), value: d.n, tip: `${shortDay(d.day)} · ${d.n}` }))} first={shortDay(tr.perDay[0].day)} last={shortDay(tr.perDay[tr.perDay.length - 1].day)} />
             : <p className="d-empty">{s('noVisits')}</p>}
