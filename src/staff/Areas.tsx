@@ -22,19 +22,22 @@ const dist = (a: Pt, b: Pt) => R * Math.hypot(a.lat - b.lat, (a.lng - b.lng) * M
 const CELL_LAT = 0.005, CELL_LNG = 0.006 // about 550 m each way at Iraq's latitude
 const BANDS: [number, number][] = [[0, 2], [2, 4], [4, 6], [6, 8], [8, 12], [12, Infinity]]
 const RADII = [4, 6, 8] as const
-// one hue, light to dark: orders in navy, cancellations in caramel
-const RAMP = { orders: ['#c9d3ee', '#9aabdc', '#6b82c6', '#3f589f', '#203469'], cancelled: ['#f6dcc0', '#efbf8d', '#e6a05c', '#dc8638', '#a85f1f'] }
+// one hue each, light to dark: orders in navy, cancellations in caramel, orders refused for area in plum
+type Mode = 'orders' | 'cancelled' | 'refused'
+const MODES: Mode[] = ['orders', 'cancelled', 'refused']
+const pick = (c: Cell, mode: Mode) => (mode === 'orders' ? c.n : mode === 'cancelled' ? c.cancelled : c.refused)
+const RAMP = { refused: ['#e3cfe6', '#c9a3cf', '#ac77b5', '#8a4e94', '#63306c'], orders: ['#c9d3ee', '#9aabdc', '#6b82c6', '#3f589f', '#203469'], cancelled: ['#f6dcc0', '#efbf8d', '#e6a05c', '#dc8638', '#a85f1f'] }
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0)
 const last9 = (o: Order) => (o.delivery?.phone || o.customer?.phone || '').replace(/\D/g, '').slice(-9)
 /** a cancelled order that never was one: staff's own tests, and an order merged into another */
 const notReal = (o: Order) => isCancelled(o) && (/^test/i.test(o.cancelReason ?? '') || !!o.cancelReason?.startsWith('merged:'))
 
-interface Cell { key: string; lat: number; lng: number; n: number; cancelled: number; people: number; total: number }
+interface Cell { key: string; lat: number; lng: number; n: number; cancelled: number; refused: number; people: number; total: number }
 
 export default function Areas({ orders, shops, rangeName }: { orders: Order[]; shops: Shop[]; rangeName: string }) {
   const s = useS()
   const { t } = useLang()
-  const [mode, setMode] = useState<'orders' | 'cancelled'>('orders')
+  const [mode, setMode] = useState<Mode>('orders')
   const [radius, setRadius] = useState<(typeof RADII)[number]>(6)
 
   const a = useMemo(() => {
@@ -56,9 +59,10 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
       const i = Math.floor(p.pt.lat / CELL_LAT), j = Math.floor(p.pt.lng / CELL_LNG)
       const key = `${i}|${j}`
       let c = cells.get(key)
-      if (!c) { c = { key, lat: i * CELL_LAT, lng: j * CELL_LNG, n: 0, cancelled: 0, people: 0, total: 0, phones: new Set() }; cells.set(key, c) }
+      if (!c) { c = { key, lat: i * CELL_LAT, lng: j * CELL_LNG, n: 0, cancelled: 0, refused: 0, people: 0, total: 0, phones: new Set() }; cells.set(key, c) }
       c.n++
       if (isCancelled(p.o)) c.cancelled++; else c.total += p.o.total
+      if (p.o.cancelReason === 'r:area') c.refused++
       const ph = last9(p.o); if (ph) c.phones.add(ph)
     }
     const list: Cell[] = [...cells.values()].map(({ phones, ...c }) => ({ ...c, people: phones.size }))
@@ -73,6 +77,7 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
     return {
       del: del.length, pinned, from, bands, cells: list, cancelled: cancelled.length,
       refused: cancelled.filter((o) => o.cancelReason === 'r:area').length,
+      refusedPinned: pinned.filter((p) => p.o.cancelReason === 'r:area').length,
       median: at(0.5), p80: at(0.8),
       reasons: [...reasons].sort((x, y) => y[1] - x[1]).slice(0, 8),
       named: [...named].sort((x, y) => y[1] - x[1]).slice(0, 10),
@@ -94,7 +99,7 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
     return top && { ...top, shopNow, of: pts.length, away: a.from.length ? Math.min(...a.from.map((f) => dist(f, top!.pt))) : 0 }
   }, [a, radius])
 
-  const busiest = useMemo(() => [...a.cells].sort((x, y) => (mode === 'orders' ? y.n - x.n : y.cancelled - x.cancelled || y.n - x.n)).filter((c) => (mode === 'orders' ? c.n : c.cancelled) > 0).slice(0, 8), [a.cells, mode])
+  const busiest = useMemo(() => [...a.cells].sort((x, y) => pick(y, mode) - pick(x, mode) || y.n - x.n).filter((c) => pick(c, mode) > 0).slice(0, 8), [a.cells, mode])
   const maxBand = Math.max(1, ...a.bands.map((b) => b.n))
   const km = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)} km`
   const maps = (p: Pt) => `https://www.google.com/maps?q=${p.lat.toFixed(5)},${p.lng.toFixed(5)}`
@@ -111,12 +116,12 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
 
       <Card title={s('arMapTitle')} sub={`${rangeName} · ${s('arMapSub')}`}
         right={<div className="d-seg small" role="tablist" aria-label={s('arShow')}>
-          <button type="button" role="tab" aria-selected={mode === 'orders'} className={mode === 'orders' ? 'on' : ''} onClick={() => setMode('orders')}>{s('orders')}</button>
-          <button type="button" role="tab" aria-selected={mode === 'cancelled'} className={mode === 'cancelled' ? 'on' : ''} onClick={() => setMode('cancelled')}>{s('arCancelled')}</button>
+          {MODES.map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{s(m === 'orders' ? 'orders' : m === 'cancelled' ? 'arCancelled' : 'arRefused')}</button>)}
         </div>}>
         {a.pinned.length
-          ? <AreaMap cells={a.cells} shops={shops} best={best?.pt ?? null} radius={radius} mode={mode} words={{ orders: s('orders'), cancelled: s('arCancelled'), people: s('arPeople'), best: s('arBestPin', { km: radius }), fewer: s('arFewer'), more: s('arMore') }} />
+          ? <AreaMap cells={a.cells} shops={shops} best={best?.pt ?? null} radius={radius} mode={mode} words={{ orders: s('orders'), cancelled: s('arCancelled'), refused: s('arRefused'), people: s('arPeople'), best: s('arBestPin', { km: radius }), fewer: s('arFewer'), more: s('arMore') }} />
           : <p className="d-empty">{s('arNoPins')}</p>}
+        {mode === 'refused' && a.pinned.length > 0 && <p className="d-hint">{s('arRefusedOnMap', { n: a.refusedPinned, of: a.refused })}</p>}
       </Card>
 
       <div className="d-grid2">
@@ -167,16 +172,17 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
       </Card>
 
       <div className="d-grid2">
-        <Card title={s(mode === 'orders' ? 'arSpotsTitle' : 'arSpotsCancelTitle')} sub={s('arSpotsSub')}>
+        <Card title={s(mode === 'orders' ? 'arSpotsTitle' : mode === 'cancelled' ? 'arSpotsCancelTitle' : 'arSpotsRefusedTitle')} sub={s('arSpotsSub')}>
           {busiest.length ? (
             <table className="d-steps">
-              <thead><tr><th>#</th><th>{s('orders')}</th><th>{s('arCancelled')}</th><th>{s('arPeople')}</th><th>{s('arAvg')}</th><th aria-hidden="true" /></tr></thead>
+              <thead><tr><th>#</th><th>{s('orders')}</th><th>{s('arCancelled')}</th>{mode === 'refused' && <th>{s('arRefused')}</th>}<th>{s('arPeople')}</th><th>{s('arAvg')}</th><th aria-hidden="true" /></tr></thead>
               <tbody>
                 {busiest.map((c, i) => (
                   <tr key={c.key}>
                     <th scope="row">{i + 1}</th>
                     <td><b>{c.n}</b></td>
                     <td>{c.cancelled}</td>
+                    {mode === 'refused' && <td><b>{c.refused}</b></td>}
                     <td>{c.people}</td>
                     <td>{c.n - c.cancelled ? iqd(Math.round(c.total / (c.n - c.cancelled))) : '-'}</td>
                     <td><a href={maps({ lat: c.lat + CELL_LAT / 2, lng: c.lng + CELL_LNG / 2 })} target="_blank" rel="noreferrer">{s('openInMaps')}</a></td>
@@ -198,12 +204,12 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
 
 /* the street map: OpenStreetMap under squares coloured by how many orders (or cancellations) they hold, the shop(s),
  * and the suggested point with its circle. Only the map pictures are asked of OpenStreetMap: no order leaves the page. */
-function AreaMap({ cells, shops, best, radius, mode, words }: { cells: Cell[]; shops: Shop[]; best: Pt | null; radius: number; mode: 'orders' | 'cancelled'; words: { orders: string; cancelled: string; people: string; best: string; fewer: string; more: string } }) {
+function AreaMap({ cells, shops, best, radius, mode, words }: { cells: Cell[]; shops: Shop[]; best: Pt | null; radius: number; mode: Mode; words: { orders: string; cancelled: string; refused: string; people: string; best: string; fewer: string; more: string } }) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
   const fitted = useRef('')
-  const value = (c: Cell) => (mode === 'orders' ? c.n : c.cancelled)
+  const value = (c: Cell) => pick(c, mode)
   // five steps with about the same number of squares in each, so one very busy square does not flatten the rest
   const steps = useMemo(() => {
     const v = cells.map(value).filter((n) => n > 0).sort((x, y) => x - y)
@@ -231,7 +237,7 @@ function AreaMap({ cells, shops, best, radius, mode, words }: { cells: Cell[]; s
       const n = value(c)
       if (!n) continue
       L.rectangle([[c.lat, c.lng], [c.lat + CELL_LAT, c.lng + CELL_LNG]], { stroke: false, fillColor: ramp[stepOf(n)], fillOpacity: 0.78 })
-        .bindTooltip(`${c.n} ${words.orders} · ${c.cancelled} ${words.cancelled} · ${c.people} ${words.people}`, { sticky: true })
+        .bindTooltip(`${c.n} ${words.orders} · ${c.cancelled} ${words.cancelled}${mode === 'refused' ? ` · ${c.refused} ${words.refused}` : ''} · ${c.people} ${words.people}`, { sticky: true })
         .addTo(g)
     }
     for (const sh of shops) {
@@ -259,7 +265,7 @@ function AreaMap({ cells, shops, best, radius, mode, words }: { cells: Cell[]; s
     <>
       <div ref={box} className="d-map" dir="ltr" />
       {steps.length > 0 && (
-        <div className="d-map-legend" dir="ltr" aria-label={mode === 'orders' ? words.orders : words.cancelled}>
+        <div className="d-map-legend" dir="ltr" aria-label={words[mode]}>
           <span>{words.fewer}</span>
           {steps.map((from, i) => <span key={from} className="step"><i style={{ background: ramp[i] }} />{i === steps.length - 1 ? `${from}+` : steps[i + 1] - 1 > from ? `${from}–${steps[i + 1] - 1}` : from}</span>)}
           <span>{words.more}</span>
