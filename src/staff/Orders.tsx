@@ -11,7 +11,7 @@ import type { ReceiptText } from './receipt'
 import type { Stage } from '../orders'
 import { IconCheck, IconPin } from '../components/Icons'
 import { mapsLink } from '../components/ShareLocation'
-import { applyPreviousPin, askLocation, cancelOrder, mergeOrders, moveOrder, previousPins, readDay, replenishOrder, searchOrders, sendWhatsApp, setCourier, setDiscount, SUFYAN_BRANCH, atSufyan, sufyan } from './remote'
+import { applyPreviousPin, askLocation, cancelOrder, mergeOrders, moveOrder, previousPins, readDay, replenishOrder, searchOrders, sendWhatsApp, setCourier, setDiscount, SUFYAN_BRANCH, BIZ_BRANCH, atBiz, biz, atSufyan, sufyan } from './remote'
 import type { PrevPin } from './remote'
 import { useCan } from './rights'
 import { sIn, useS } from './strings'
@@ -385,7 +385,7 @@ function SufyanBox({ o, open }: { o: Order; open: boolean }) {
   const s = useS()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const d = o.dispatch
+  const d = o.dispatch?.by === 'sufyan' ? o.dispatch : undefined
   const there = atSufyan(o)
   const run = async (action: 'send' | 'status') => {
     setBusy(true); setMsg('')
@@ -410,6 +410,56 @@ function SufyanBox({ o, open }: { o: Order; open: boolean }) {
       )}
       {d && !d.error && !!d.area && d.area_matched === null && <small className="staff-sent staff-wa-failed">{s('sufNoArea')}</small>}
       {d && !d.error && d.fee != null && <small className="staff-sent">{d.area ? `${d.area} · ` : ''}{s('sufFee', { n: iqd(d.fee) })}</small>}
+    </>
+  )
+}
+
+/* Biz on an Erbil delivery order (owner, 2026-12-28): staff send it with this button (never by itself: every order
+ * sent is a real one in Biz's office). Then what Biz says about it: waiting for their approval, looking for a driver,
+ * the driver's name and number, on the way, delivered. Biz sends no notifications, so the card asks every 45 seconds
+ * while the order is there and this screen is in front. */
+const BIZ_STAGES = ['awaiting_approval', 'searching_driver', 'driver_assigned', 'driver_at_shop', 'on_the_way', 'delivered', 'not_delivered', 'cancelled']
+function BizBox({ o, open }: { o: Order; open: boolean }) {
+  const s = useS()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [sure, setSure] = useState(false)
+  const d = o.dispatch?.by === 'biz' ? o.dispatch : undefined
+  const there = atBiz(o)
+  const run = async (action: 'send' | 'status' | 'cancel') => {
+    setBusy(true); setMsg(''); setSure(false)
+    const r = await biz(o, action)
+    setBusy(false)
+    if (!r.ok && r.reason === 'not_configured') setMsg(s('bizNotSet'))
+    else if (!r.ok && (r.reason === 'unreachable' || r.reason === 'no_backend' || r.reason === 'not_staff' || r.reason === 'closed')) setMsg(s('bizFailed', { why: r.message || r.reason || '?' }))
+  }
+  useEffect(() => {
+    if (!there) return
+    const id = setInterval(() => { if (document.visibilityState === 'visible') void biz(o, 'status') }, 45000)
+    return () => clearInterval(id)
+  }, [there, o.uid]) // eslint-disable-line react-hooks/exhaustive-deps
+  const state = d?.status && BIZ_STAGES.includes(d.status) ? s(`biz_${d.status}` as SKey) : d?.status
+  const by = d?.status === 'cancelled' ? (d.cancelled_by === 'restaurant' ? ` (${s('sufBy_restaurant')})` : d.cancel_reason ? ` (${d.cancel_reason})` : '') : ''
+  return (
+    <>
+      {open && !there && <button type="button" className="staff-wa other" disabled={busy} onClick={() => setSure(true)}>{busy ? s('bizBusy') : s('bizSend')}</button>}
+      {there && <button type="button" className="staff-wa other" disabled={busy} onClick={() => void run('status')}>{busy ? s('bizBusy') : s('sufCheck')}</button>}
+      {there && d?.can_cancel && <button type="button" className="staff-wa other" disabled={busy} onClick={() => setSure(true)}>{s('bizCancel')}</button>}
+      {sure && (
+        <div className="staff-prev-confirm" role="alertdialog">
+          <p>{s(there ? 'bizCancelSure' : 'bizSendSure')}</p>
+          <button type="button" className="staff-prev-yes" onClick={() => void run(there ? 'cancel' : 'send')}>{s(there ? 'bizCancel' : 'bizSend')}</button>
+          <button type="button" className="link-btn" onClick={() => setSure(false)}>{s('cancel')}</button>
+        </div>
+      )}
+      {msg && <small className="staff-sent staff-wa-failed" role="alert">{msg}</small>}
+      {d?.error && <small className="staff-sent staff-wa-failed" role="alert">{s('bizFailed', { why: d.error })}</small>}
+      {d && state && <small className="staff-sent"><b>{s('bizHead')}:</b> {state}{by}</small>}
+      {d?.captain?.name && d.status !== 'cancelled' && (
+        <small className="staff-sent">{s('bizDriver')}: {d.captain.name}{d.captain.phone && <> · <a href={`tel:${d.captain.phone}`} dir="ltr">{d.captain.phone}</a></>}</small>
+      )}
+      {d && !d.error && d.collect != null && d.status !== 'cancelled' && <small className="staff-sent">{s('bizCollect', { n: iqd(d.collect) })}{d.fee != null ? ` · ${s('sufFee', { n: iqd(d.fee) })}` : ''}</small>}
+      {d?.tracking && there && <small className="staff-sent"><a href={d.tracking} target="_blank" rel="noreferrer">{s('bizTrack')}</a></small>}
     </>
   )
 }
@@ -595,6 +645,7 @@ export function OrderCard({ o, lead = LEAD_MIN, all = [] }: { o: Order; lead?: n
         <button type="button" className="staff-print" onClick={() => printReceipt(o, receipt(o))}><PrintIcon />{s('printReceipt')}</button>
         {o.fulfil === 'delivery' && !cancelled && isActive(o) && <SendToDriver o={o} />}
         {backendOn && o.fulfil === 'delivery' && o.branch === SUFYAN_BRANCH && !o.giftTo && (o.dispatch || (!cancelled && isActive(o))) && <SufyanBox o={o} open={!cancelled && isActive(o)} />}
+        {backendOn && o.fulfil === 'delivery' && o.branch === BIZ_BRANCH && !o.giftTo && (o.dispatch?.by === 'biz' || (!cancelled && isActive(o))) && <BizBox o={o} open={!cancelled && isActive(o)} />}
       </div>
       {o.fulfil === 'delivery' && !cancelled && <CourierPick o={o} />}
       {!o.replenish && can('gift') && <ReplenishBox o={o} />}

@@ -59,9 +59,11 @@ export interface Order {
   gone?: boolean // this device only: the database no longer has it (deleted by the café or the owner): not followed, not shown
   held?: 'limit' // this device only: the backend refused it for now (10 orders an hour from one device); retried
 }
-/** an order at Sufyan Delivery (supabase/functions/sufyan): `test` = only checked, nothing created, no captain called */
+/** an order at Sufyan Delivery (Kirkuk, supabase/functions/sufyan): `test` = only checked, nothing created, no captain called;
+ *  or at Biz (Erbil, supabase/functions/biz): `approved` by their office, `collect` = what the driver takes at the door */
 export interface Dispatch {
-  by: 'sufyan'; id?: string; status?: string; captain?: { name?: string; phone?: string } | null
+  by: 'sufyan' | 'biz'; collect?: number | null; tracking?: string | null; approved?: boolean; can_cancel?: boolean; cancel_reason?: string | null
+  id?: string; status?: string; captain?: { name?: string; phone?: string } | null
   fee?: number | null; area?: string | null; area_matched?: string | null; test?: boolean; at: number
   error?: string | null; cancelled_by?: string | null
 }
