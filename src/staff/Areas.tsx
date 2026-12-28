@@ -24,7 +24,7 @@ const BANDS: [number, number][] = [[0, 2], [2, 4], [4, 6], [6, 8], [8, 12], [12,
 const RADII = [4, 6, 8] as const
 // one hue each, light to dark: orders in navy, cancellations in caramel, orders refused for area in plum
 type Mode = 'orders' | 'cancelled' | 'refused'
-const MODES: Mode[] = ['orders', 'cancelled', 'refused']
+const MODES: Mode[] = ['orders', 'refused'] // the Cancelled view was on the switch for a day; the owner kept these two (2026-12-28)
 const pick = (c: Cell, mode: Mode) => (mode === 'orders' ? c.n : mode === 'cancelled' ? c.cancelled : c.refused)
 const RAMP = { refused: ['#e3cfe6', '#c9a3cf', '#ac77b5', '#8a4e94', '#63306c'], orders: ['#c9d3ee', '#9aabdc', '#6b82c6', '#3f589f', '#203469'], cancelled: ['#f6dcc0', '#efbf8d', '#e6a05c', '#dc8638', '#a85f1f'] }
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0)
