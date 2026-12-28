@@ -13,7 +13,8 @@ import { Bars, Card, I, Stat } from './ui'
  * Analytics → Delivery areas (owner's team, 2026-12-28: "where are most of our cancellations, and which area should we
  * expand into"). Everything is counted from the delivery orders of the chosen period and their map pins:
  * a street map with the orders in squares of about 550 m, how far orders are from the shop and how many of each
- * distance were cancelled, why orders were cancelled, and the one point that would have the most orders close by.
+ * distance were cancelled, and why orders were cancelled. (A "best single point" card was here for a day; the owner
+ * found it useless and had it removed, 2026-12-28.)
  * Distances are straight lines. Orders without a pin are in the totals and the reasons, not on the map.
  */
 type Pt = { lat: number; lng: number }
@@ -21,7 +22,6 @@ const R = 111.2 // km per degree of latitude
 const dist = (a: Pt, b: Pt) => R * Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180))
 const CELL_LAT = 0.005, CELL_LNG = 0.006 // about 550 m each way at Iraq's latitude
 const BANDS: [number, number][] = [[0, 2], [2, 4], [4, 6], [6, 8], [8, 12], [12, Infinity]]
-const RADII = [4, 6, 8] as const
 // one hue each, light to dark: orders in navy, cancellations in caramel, orders refused for area in plum
 type Mode = 'orders' | 'cancelled' | 'refused'
 const MODES: Mode[] = ['orders', 'refused'] // the Cancelled view was on the switch for a day; the owner kept these two (2026-12-28)
@@ -38,7 +38,6 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
   const s = useS()
   const { t } = useLang()
   const [mode, setMode] = useState<Mode>('orders')
-  const [radius, setRadius] = useState<(typeof RADII)[number]>(6)
 
   const a = useMemo(() => {
     const del = orders.filter((o) => o.fulfil === 'delivery' && !o.replenish && !notReal(o))
@@ -85,21 +84,6 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
     }
   }, [orders, shops, t])
 
-  // the one point with the most orders within the chosen distance, tried at the middle of every square that has orders
-  const best = useMemo(() => {
-    const pts = a.pinned.map((p) => p.pt)
-    if (pts.length < 20) return null
-    const near = (c: Pt) => pts.reduce((n, p) => n + (dist(c, p) <= radius ? 1 : 0), 0)
-    let top: { pt: Pt; n: number } | null = null
-    for (const c of a.cells) {
-      const pt = { lat: c.lat + CELL_LAT / 2, lng: c.lng + CELL_LNG / 2 }
-      const n = near(pt)
-      if (!top || n > top.n) top = { pt, n }
-    }
-    const shopNow = a.from.length ? pts.reduce((n, p) => n + (Math.min(...a.from.map((f) => dist(f, p))) <= radius ? 1 : 0), 0) : 0
-    return top && { ...top, shopNow, of: pts.length, away: a.from.length ? Math.min(...a.from.map((f) => dist(f, top!.pt))) : 0 }
-  }, [a, radius])
-
   const busiest = useMemo(() => [...a.cells].sort((x, y) => pick(y, mode) - pick(x, mode) || y.n - x.n).filter((c) => pick(c, mode) > 0).slice(0, 8), [a.cells, mode])
   const maxBand = Math.max(1, ...a.bands.map((b) => b.n))
   const km = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)} km`
@@ -120,7 +104,7 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
           {MODES.map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{s(m === 'orders' ? 'orders' : m === 'cancelled' ? 'arCancelled' : 'arRefused')}</button>)}
         </div>}>
         {a.pinned.length
-          ? <AreaMap cells={a.cells} shops={shops} best={best?.pt ?? null} radius={radius} mode={mode} words={{ orders: s('orders'), cancelled: s('arCancelled'), refused: s('arRefused'), people: s('arPeople'), best: s('arBestPin', { km: radius }), fewer: s('arFewer'), more: s('arMore') }} />
+          ? <AreaMap cells={a.cells} shops={shops} mode={mode} words={{ orders: s('orders'), cancelled: s('arCancelled'), refused: s('arRefused'), people: s('arPeople'), fewer: s('arFewer'), more: s('arMore') }} />
           : <p className="d-empty">{s('arNoPins')}</p>}
         {mode === 'refused' && a.pinned.length > 0 && <p className="d-hint">{s('arRefusedOnMap', { n: a.refusedPinned, of: a.refused })}</p>}
       </Card>
@@ -147,30 +131,6 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
           <Bars tone="caramel" rows={a.reasons.map(([label, value]) => ({ label, value, share: pct(value, a.cancelled) }))} empty={s('arNoCancels')} />
         </Card>
       </div>
-
-      <Card title={s('arBestTitle')} sub={s('arBestSub')}
-        right={<div className="d-seg small" role="tablist" aria-label={s('arWithin')}>
-          {RADII.map((r) => <button key={r} type="button" role="tab" aria-selected={radius === r} className={radius === r ? 'on' : ''} onClick={() => setRadius(r)}><span dir="ltr">{r} km</span></button>)}
-        </div>}>
-        {best ? (
-          <>
-            <table className="d-steps">
-              <thead><tr><th>{s('arFromWhere')}</th><th>{s('arWithinN', { km: radius })}</th><th aria-hidden="true" /><th>{s('arShare')}</th></tr></thead>
-              <tbody>
-                {a.from.length > 0 && shops.length > 0 && (
-                  <tr><th scope="row">{s('arShopNow')}</th><td><b>{best.shopNow}</b></td><td className="d-steps-bar"><i style={{ width: `${Math.max(2, pct(best.shopNow, best.of))}%` }} /></td><td>{pct(best.shopNow, best.of)}%</td></tr>
-                )}
-                <tr className="total"><th scope="row">{s('arBestPoint')}</th><td><b>{best.n}</b></td><td className="d-steps-bar"><i style={{ width: `${Math.max(2, pct(best.n, best.of))}%` }} /></td><td>{pct(best.n, best.of)}%</td></tr>
-              </tbody>
-            </table>
-            <p className="d-hint">
-              {shops.length > 0 && `${s('arBestAway', { km: km(best.away) })} `}
-              <a href={maps(best.pt)} target="_blank" rel="noreferrer">{s('openInMaps')}</a>
-              {' · '}{s('arBestNote')}
-            </p>
-          </>
-        ) : <p className="d-empty">{s('arTooFew')}</p>}
-      </Card>
 
       <div className="d-grid2">
         <Card title={s(mode === 'orders' ? 'arSpotsTitle' : mode === 'cancelled' ? 'arSpotsCancelTitle' : 'arSpotsRefusedTitle')} sub={s('arSpotsSub')}>
@@ -203,9 +163,8 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
   )
 }
 
-/* the street map: OpenStreetMap under squares coloured by how many orders (or cancellations) they hold, the shop(s),
- * and the suggested point with its circle. Only the map pictures are asked of OpenStreetMap: no order leaves the page. */
-function AreaMap({ cells, shops, best, radius, mode, words }: { cells: Cell[]; shops: Shop[]; best: Pt | null; radius: number; mode: Mode; words: { orders: string; cancelled: string; refused: string; people: string; best: string; fewer: string; more: string } }) {
+/* the street map: OpenStreetMap under squares coloured by how many orders (or refusals) they hold, and the shop(s). Only the map pictures are asked of OpenStreetMap: no order leaves the page. */
+function AreaMap({ cells, shops, mode, words }: { cells: Cell[]; shops: Shop[]; mode: Mode; words: { orders: string; cancelled: string; refused: string; people: string; fewer: string; more: string } }) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
@@ -242,12 +201,7 @@ function AreaMap({ cells, shops, best, radius, mode, words }: { cells: Cell[]; s
         .addTo(g)
     }
     for (const sh of shops) {
-      L.circle([sh.lat, sh.lng], { radius: radius * 1000, color: '#203469', weight: 1.5, dashArray: '6 6', fill: false, interactive: false }).addTo(g)
       L.circleMarker([sh.lat, sh.lng], { radius: 8, color: '#fff', weight: 2.5, fillColor: '#12182b', fillOpacity: 1 }).bindTooltip(sh.name, { permanent: true, direction: 'top', offset: [0, -8] }).addTo(g)
-    }
-    if (best) {
-      L.circle([best.lat, best.lng], { radius: radius * 1000, color: '#a85f1f', weight: 2, dashArray: '2 6', fill: false, interactive: false }).addTo(g)
-      L.circleMarker([best.lat, best.lng], { radius: 8, color: '#a85f1f', weight: 3, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(words.best, { permanent: true, direction: 'bottom', offset: [0, 8] }).addTo(g)
     }
     // the view follows the orders once per set of squares, not on every switch: staff keep where they zoomed
     const sig = `${cells.length}|${cells[0]?.key ?? ''}|${shops.length}`
@@ -260,7 +214,7 @@ function AreaMap({ cells, shops, best, radius, mode, words }: { cells: Cell[]; s
       for (const sh of shops) b.extend([sh.lat, sh.lng])
       m.fitBounds(b, { padding: [16, 16] })
     }
-  }, [cells, shops, best, radius, mode, steps.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cells, shops, mode, steps.join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
