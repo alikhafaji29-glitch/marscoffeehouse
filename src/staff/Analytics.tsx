@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useLang } from '../i18n'
 import { iqd } from '../account'
 import { REPLENISH_REASONS } from '../account'
@@ -11,13 +11,15 @@ import type { StepKey } from './stats'
 import { backendOn } from '../backend'
 import { ordersInRange } from './remote'
 import type { Range, Span } from './stats'
-import { useStaff } from './store'
+import { settingsFor, useStaff } from './store'
 import { useS } from './strings'
 import type { SKey } from './strings'
 import { Bars, Card, Columns, I, Stat } from './ui'
 
 /* Analytics, after the live panel: a range, then Sales (orders, revenue, what sells, when) and Traffic (visits and
  * where they come from). Always the real orders and visits. */
+// the delivery areas report brings the street map with it: loaded when Analytics opens, not with the dashboard
+const Areas = lazy(() => import('./Areas'))
 const RANGE_LABEL: Record<Range, SKey> = { today: 'rToday', '7': 'r7', '30': 'r30', '90': 'r90', all: 'rAll' }
 const SOURCE_COLOR: Record<string, string> = { Instagram: '#e0336e', Direct: '#8a94a6', Referral: '#dc8638', Google: '#4d97cf', Facebook: '#203469' }
 const shortDay = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -85,6 +87,13 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
       off: disc.reduce((n, o) => n + o.discount!.amount, 0),
     }
   }, [orders, range, now, span])
+  // Delivery areas: the delivery orders of the period, cancelled ones too (where they were refused is the point)
+  const areaOrders = useMemo(() => {
+    const from = span ? span.from : rangeStart(range, now, orders.length ? Math.min(...orders.map(countAt)) : undefined)
+    const to = span ? span.to : now
+    return orders.filter((o) => o.fulfil === 'delivery' && countAt(o) >= from && countAt(o) <= to)
+  }, [orders, range, now, span])
+  const shops = useMemo(() => (settingsFor(data.branch).shops ?? []).filter((sh) => sh.lat || sh.lng), [data.branch, data])
   const visits = data.visits
   const sum = useMemo(() => summarize(rows, range, now, span ?? undefined), [rows, range, now, span])
   const tr = useMemo(() => traffic(visits, range, now, span ?? undefined), [visits, range, now, span])
@@ -180,6 +189,11 @@ export function Analytics({ orders: live }: { orders: Order[] }) {
           </>
         ) : <p className="d-empty">{s('noOrdersRange')}</p>}
       </Card>
+
+      <h2 className="d-h2">{s('arTitle')}</h2>
+      <Suspense fallback={<p className="d-hint">{s('anLoading')}</p>}>
+        <Areas orders={areaOrders} shops={shops} rangeName={rangeName} />
+      </Suspense>
 
       {/* visits are counted on this device only, so on the real site the figures were the staff tablet's own visits,
           not customers' (2026-12-23): shown in the demo build only until real traffic is recorded */}
