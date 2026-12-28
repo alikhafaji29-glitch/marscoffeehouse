@@ -104,7 +104,7 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
           {MODES.map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{s(m === 'orders' ? 'orders' : m === 'cancelled' ? 'arCancelled' : 'arRefused')}</button>)}
         </div>}>
         {a.pinned.length
-          ? <AreaMap cells={a.cells} shops={shops} mode={mode} words={{ orders: s('orders'), cancelled: s('arCancelled'), refused: s('arRefused'), people: s('arPeople'), fewer: s('arFewer'), more: s('arMore') }} />
+          ? <AreaMap cells={a.cells} shops={shops} mode={mode} words={{ orders: s('orders'), cancelled: s('arCancelled'), refused: s('arRefused'), people: s('arPeople'), fewer: s('arFewer'), more: s('arMore'), all: s('arShowAll') }} />
           : <p className="d-empty">{s('arNoPins')}</p>}
         {mode === 'refused' && a.pinned.length > 0 && <p className="d-hint">{s('arRefusedOnMap', { n: a.refusedPinned, of: a.refused })}</p>}
       </Card>
@@ -164,11 +164,14 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
 }
 
 /* the street map: OpenStreetMap under squares coloured by how many orders (or refusals) they hold, and the shop(s). Only the map pictures are asked of OpenStreetMap: no order leaves the page. */
-function AreaMap({ cells, shops, mode, words }: { cells: Cell[]; shops: Shop[]; mode: Mode; words: { orders: string; cancelled: string; refused: string; people: string; fewer: string; more: string } }) {
+function AreaMap({ cells, shops, mode, words }: { cells: Cell[]; shops: Shop[]; mode: Mode; words: { orders: string; cancelled: string; refused: string; people: string; fewer: string; more: string; all: string } }) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
   const fitted = useRef('')
+  // a press on a legend square keeps only the squares of that step on the map; the same press again brings all back
+  const [only, setOnly] = useState<number | null>(null)
+  useEffect(() => setOnly(null), [mode, cells])
   const value = (c: Cell) => pick(c, mode)
   // five steps with about the same number of squares in each, so one very busy square does not flatten the rest
   const steps = useMemo(() => {
@@ -195,7 +198,7 @@ function AreaMap({ cells, shops, mode, words }: { cells: Cell[]; shops: Shop[]; 
     g.clearLayers()
     for (const c of cells) {
       const n = value(c)
-      if (!n) continue
+      if (!n || (only !== null && stepOf(n) !== only)) continue
       L.rectangle([[c.lat, c.lng], [c.lat + CELL_LAT, c.lng + CELL_LNG]], { stroke: false, fillColor: ramp[stepOf(n)], fillOpacity: 0.78 })
         .bindTooltip(`${c.n} ${words.orders} · ${c.cancelled} ${words.cancelled}${mode === 'refused' ? ` · ${c.refused} ${words.refused}` : ''} · ${c.people} ${words.people}`, { sticky: true })
         .addTo(g)
@@ -214,7 +217,7 @@ function AreaMap({ cells, shops, mode, words }: { cells: Cell[]; shops: Shop[]; 
       for (const sh of shops) b.extend([sh.lat, sh.lng])
       m.fitBounds(b, { padding: [16, 16] })
     }
-  }, [cells, shops, mode, steps.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cells, shops, mode, only, steps.join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -222,8 +225,13 @@ function AreaMap({ cells, shops, mode, words }: { cells: Cell[]; shops: Shop[]; 
       {steps.length > 0 && (
         <div className="d-map-legend" dir="ltr" aria-label={words[mode]}>
           <span>{words.fewer}</span>
-          {steps.map((from, i) => <span key={from} className="step"><i style={{ background: ramp[i] }} />{i === steps.length - 1 ? `${from}+` : steps[i + 1] - 1 > from ? `${from}–${steps[i + 1] - 1}` : from}</span>)}
+          {steps.map((from, i) => (
+            <button key={from} type="button" className={'step' + (only === i ? ' on' : only !== null ? ' off' : '')} aria-pressed={only === i} onClick={() => setOnly(only === i ? null : i)}>
+              <i style={{ background: ramp[i] }} />{i === steps.length - 1 ? `${from}+` : steps[i + 1] - 1 > from ? `${from}–${steps[i + 1] - 1}` : from}
+            </button>
+          ))}
           <span>{words.more}</span>
+          {only !== null && <button type="button" className="link-btn" onClick={() => setOnly(null)}>{words.all}</button>}
         </div>
       )}
     </>
