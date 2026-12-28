@@ -73,7 +73,8 @@ export default function Areas({ orders, shops, rangeName }: { orders: Order[]; s
       reasons.set(r, (reasons.get(r) ?? 0) + 1)
     }
     const named = new Map<string, number>()
-    for (const o of del) if (o.delivery?.area) named.set(o.delivery.area, (named.get(o.delivery.area) ?? 0) + 1)
+    // the area a customer picked at checkout, where the branch has a list of them (read loosely: not every version of the site has it)
+    for (const o of del) { const area = (o.delivery as { area?: string } | undefined)?.area; if (area) named.set(area, (named.get(area) ?? 0) + 1) }
     return {
       del: del.length, pinned, from, bands, cells: list, cancelled: cancelled.length,
       refused: cancelled.filter((o) => o.cancelReason === 'r:area').length,
