@@ -583,3 +583,10 @@ button.d-chip.on { background: var(--d-ink); color: #fff; }
 .d-dates label { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--d-mute); font-size: 0.9rem; }
 .d-dates input { border: 1px solid var(--d-line); border-radius: 0.7rem; padding: 0.45rem 0.6rem; background: #fff; font: inherit; color: inherit; }
 .d-dates.on input { border-color: var(--d-navy, #002F6D); }
+
+/* Analytics → Delivery areas: the street map and its legend (2026-12-28) */
+.d-map { height: min(62vh, 34rem); min-height: 20rem; border-radius: 0.8rem; overflow: hidden; border: 1px solid var(--d-line); position: relative; z-index: 0; }
+.d-map .leaflet-tooltip { font: inherit; font-size: 0.78rem; }
+.d-map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; margin-top: 0.7rem; font-size: 0.78rem; color: var(--d-mute); }
+.d-map-legend .step { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--d-ink); }
+.d-map-legend i { width: 1.1rem; height: 0.8rem; border-radius: 0.2rem; display: inline-block; }
