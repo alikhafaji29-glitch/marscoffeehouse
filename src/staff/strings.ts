@@ -370,6 +370,7 @@ const S = {
   arPeople: ['customers', 'زبائن', 'کڕیار'],
   arFewer: ['Fewer', 'أقل', 'کەمتر'],
   arMore: ['More', 'أكثر', 'زیاتر'],
+  arShowAll: ['Show all', 'عرض الكل', 'پیشاندانی هەموو'],
   arNoPins: ['No order in this period has a map pin.', 'لا يوجد طلب بموقع على الخريطة في هذه الفترة.', 'لەم ماوەیەدا هیچ داواکارییەک شوێنی لەسەر نەخشە نییە.'],
   arBandsTitle: ['By distance', 'حسب المسافة', 'بەپێی دووری'],
   arBandsSub: ['From the shop (the nearest, where there are two)', 'من المحل (الأقرب إن وُجد محلان)', 'لە دوکانەوە (نزیکترین، ئەگەر دووان هەبن)'],
