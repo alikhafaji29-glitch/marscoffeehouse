@@ -172,6 +172,7 @@ export function cancelOrder(o: Order, reason: string) {
     else {
       if (state.error === 'move') set({ error: '' })
       if (atSufyan(o)) void sufyan(o, 'cancel') // the captain is called off too (refused by Sufyan once he has picked it up)
+      if (atBiz(o)) void biz(o, 'cancel') // Erbil: the same at Biz
     }
   })
 }
@@ -200,7 +201,23 @@ export function moveOrder(o: Order, stage: Stage) {
  * supabase/functions/sufyan). The order's state there comes back on the order itself (`dispatch`), live. */
 export const SUFYAN_BRANCH = 'kirkuk'
 /** Sufyan really has this order (a test send does not count) and it is still on its way there */
-export const atSufyan = (o: Order) => !!o.dispatch?.id && !o.dispatch.test && o.dispatch.status !== 'cancelled' && o.dispatch.status !== 'delivered'
+export const atSufyan = (o: Order) => o.dispatch?.by === 'sufyan' && !!o.dispatch.id && !o.dispatch.test && o.dispatch.status !== 'cancelled' && o.dispatch.status !== 'delivered'
+/* Biz, the company that delivers the Erbil branch's website orders (owner, 2026-12-28; supabase/functions/biz).
+ * Staff send an order from its card; Biz's office approves it, then finds a driver. Biz sends no notifications, so
+ * the card asks for the state while the order is there. Every order sent is a real one: Biz has no test mode. */
+export const BIZ_BRANCH = 'erbil'
+/** Biz has this order and it is still on its way there */
+export const atBiz = (o: Order) => o.dispatch?.by === 'biz' && !!o.dispatch.id && !['delivered', 'cancelled', 'not_delivered'].includes(o.dispatch.status ?? '')
+export async function biz(o: Order, action: 'send' | 'cancel' | 'status'): Promise<SufyanResult> {
+  const sb = backendOn && o.uid ? await getClient() : null
+  if (!sb) return { ok: false, reason: 'no_backend' }
+  const { data, error } = await sb.functions.invoke('biz', { body: { order_uid: o.uid, action } })
+  if (error) return { ok: false, reason: 'unreachable', message: error.message }
+  const r = data as SufyanResult & { dispatch?: Order['dispatch'] }
+  const now = state.orders.find((x) => x.uid === o.uid)
+  if (now && r.dispatch) upsert({ ...now, dispatch: r.dispatch })
+  return r
+}
 export type SufyanResult = { ok: boolean; reason?: string; message?: string; test?: boolean }
 export async function sufyan(o: Order, action: 'send' | 'cancel' | 'status'): Promise<SufyanResult> {
   const sb = backendOn && o.uid ? await getClient() : null

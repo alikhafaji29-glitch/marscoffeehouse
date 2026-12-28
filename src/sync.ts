@@ -61,7 +61,7 @@ export const fromRow = (r: OrderRow): Order => ({
   ...(r.location_from && { locationFrom: r.location_from }),
   ...(r.lang && { lang: r.lang }),
   ...(r.courier && { courier: r.courier }),
-  ...(r.dispatch?.by === 'sufyan' && { dispatch: r.dispatch }),
+  ...((r.dispatch?.by === 'sufyan' || r.dispatch?.by === 'biz') && { dispatch: r.dispatch }),
   ...(r.free_delivery && { freeDelivery: true }),
   ...(r.delivery_fee_due && { deliveryFeeDue: true }),
   ...(r.service_fee && { serviceFee: r.service_fee }),
