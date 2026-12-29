@@ -7,6 +7,8 @@ import { useLang } from '../i18n'
 import type { Lang } from '../i18n'
 import { sIn, useS } from './strings'
 import { backendOn } from '../backend'
+import { staffAdmin, useRemote } from './remote'
+import type { StaffAccount } from './remote'
 import { LEAD_MIN } from '../orders'
 import { Card, Field, I, Switch } from './ui'
 import { L3Fields } from './Events'
@@ -22,6 +24,7 @@ export function Tools({ roles = true }: { roles?: boolean }) {
     <div className="d-narrow">
       <p className="d-lead">{s('toolsLead', { branch: branchName(data.branch) })}</p>
       {roles && <RolesCard />}
+      <StaffAccounts />
       {/* stop taking orders for a while, with an apology (owner, 2026-10-26); the database refuses new orders too */}
       <Card title={s('pauseTitle')} sub={s('pauseSub')} className={set.paused ? 'd-paused' : ''}>
         <div className="d-switch-row">
@@ -210,6 +213,69 @@ const RIGHT_TEXT: Record<Right, [SKey, SKey]> = {
   stock: ['rightStock', 'rightStockSub'], prices: ['rightPrices', 'rightPricesSub'], menu: ['rightMenu', 'rightMenuSub'],
   events: ['rightEvents', 'rightEventsSub'], offers: ['rightOffers', 'rightOffersSub'], website: ['rightWebsite', 'rightWebsiteSub'], tools: ['rightTools', 'rightToolsSub'],
   analytics: ['rightAnalytics', 'rightAnalyticsSub'], reports: ['rightReports', 'rightReportsSub'], logs: ['rightLogs', 'rightLogsSub'],
+}
+/* Staff accounts (owner, 2026-12-30): a manager adds a login for their branch here instead of in Supabase. The
+ * server makes the login and gives it its role together, and refuses anyone who is not a manager. */
+const ACCOUNT_ROLE: Record<StaffAccount['role'], SKey> = { manager: 'roleManager', supervisor: 'roleSupervisor', barista: 'roleBarista' }
+const ADD_ERR: Record<string, SKey> = { name: 'staffErrName', email: 'staffErrEmail', password: 'staffErrPassword', exists: 'staffErrExists', not_manager: 'staffErrManager', other_branch: 'staffErrManager' }
+function StaffAccounts() {
+  const s = useS()
+  const data = useStaff()
+  const me = useRemote().staff
+  const manager = backendOn && me?.role === 'manager'
+  const everyBranch = manager && !me?.branch // the owner's kind of login: may also make one like itself
+  const [list, setList] = useState<StaffAccount[] | null>(null)
+  const [d, setD] = useState({ name: '', email: '', password: '', role: 'barista' as StaffAccount['role'], all: false })
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const branch = d.all && everyBranch ? null : data.branch
+  useEffect(() => {
+    if (!manager) return
+    let live = true
+    setList(null)
+    void staffAdmin({ action: 'list', branch: data.branch }).then((r) => { if (live) setList(r.ok && Array.isArray(r.staff) ? r.staff : []) })
+    return () => { live = false }
+  }, [manager, data.branch])
+  if (!manager) return null
+  const add = async () => {
+    setBusy(true); setMsg(null)
+    const r = await staffAdmin({ action: 'add', branch, name: d.name.trim(), email: d.email.trim(), password: d.password, role: branch ? d.role : 'manager' })
+    setBusy(false)
+    if (!r.ok) { setMsg({ ok: false, text: s(ADD_ERR[r.reason ?? ''] ?? 'staffErrFailed') }); return }
+    const made = r.staff as StaffAccount
+    if (branch) setList((l) => [...(l ?? []), made])
+    setMsg({ ok: true, text: s('staffAdded', { name: made.name, email: made.email }) })
+    setD({ name: '', email: '', password: '', role: 'barista', all: false })
+  }
+  return (
+    <Card title={s('staffTitle')} sub={s('staffSub', { branch: branchName(data.branch) })}>
+      <ol className="d-site-secs d-staff-list">
+        {list === null ? <li className="fixed"><span className="d-hint">…</span></li> : list.map((a) => (
+          <li key={a.email} className="fixed">
+            <div><b>{a.name || a.email}{a.me ? ` (${s('staffYou')})` : ''}</b><small dir="ltr">{a.email}</small></div>
+            <span className="d-hint">{s(ACCOUNT_ROLE[a.role])}</span>
+          </li>
+        ))}
+      </ol>
+      <h3 className="d-staff-new">{s('staffNew')}</h3>
+      <form className="d-form-row" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!busy) void add() }}>
+        <Field label={s('staffName')}><input value={d.name} maxLength={80} required onChange={(e) => setD({ ...d, name: e.target.value })} /></Field>
+        <Field label={s('staffEmail')}><input type="email" dir="ltr" autoComplete="off" value={d.email} maxLength={200} required onChange={(e) => setD({ ...d, email: e.target.value })} /></Field>
+        <Field label={s('staffPassword')} hint={s('staffPasswordHint')}><input type="password" dir="ltr" autoComplete="new-password" value={d.password} minLength={8} maxLength={72} required onChange={(e) => setD({ ...d, password: e.target.value })} /></Field>
+        <Field label={s('staffRole')}>
+          <select value={d.all && everyBranch ? 'all' : d.role} onChange={(e) => setD(e.target.value === 'all' ? { ...d, all: true, role: 'manager' } : { ...d, all: false, role: e.target.value as StaffAccount['role'] })}>
+            <option value="barista">{s('roleBarista')}</option>
+            <option value="supervisor">{s('roleSupervisor')}</option>
+            <option value="manager">{s('staffManagerOf', { branch: branchName(data.branch) })}</option>
+            {everyBranch && <option value="all">{s('staffManagerAll')}</option>}
+          </select>
+        </Field>
+        <button type="submit" className="d-btn solid" disabled={busy}>{busy ? '…' : s('staffAdd')}</button>
+      </form>
+      {msg && <p className={'d-hint d-staff-msg ' + (msg.ok ? 'ok' : 'bad')} role="status">{msg.text}</p>}
+      <p className="d-hint">{s('staffHint')}</p>
+    </Card>
+  )
 }
 function RolesCard() {
   const s = useS()
