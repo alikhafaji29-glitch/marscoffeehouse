@@ -20,7 +20,7 @@ import type { Customer } from './smart'
  */
 export interface Remote {
   ready: boolean // the first check of who is signed in has finished
-  staff: { branch: string | null; name: string; email: string; role: 'barista' | 'manager' | 'supervisor' } | null // barista: the orders only (owner, 2026-10-22); supervisor: orders, stock, events and offers (owner, 2026-12-13)
+  staff: { branch: string | null; name: string; email: string; role: 'barista' | 'manager' | 'supervisor' | 'coordinator' } | null // barista: the orders only (owner, 2026-10-22); supervisor: orders, stock, events and offers (owner, 2026-12-13)
   orders: Order[]
   feedback: Feedback[] // the branch's customer feedback, newest first (owner, 2026-10-22)
   survey: SurveyAnswer[] // the lentil soup survey's answers, newest first (owner, 2026-12-10)
@@ -110,7 +110,7 @@ async function enter(sb: SupabaseClient): Promise<'ok' | 'notstaff' | 'error'> {
   const { data, error } = await sb.from('staff').select('branch,name,role').eq('user_id', user.id).maybeSingle()
   if (error) { console.warn('[backend] could not check staff:', error.message); set({ ready: true, staff: null }); return 'error' }
   if (!data) { set({ ready: true, staff: null }); return 'notstaff' }
-  const role = data.role === 'barista' ? 'barista' : data.role === 'supervisor' ? 'supervisor' : 'manager'
+  const role = data.role === 'barista' ? 'barista' : data.role === 'supervisor' ? 'supervisor' : data.role === 'coordinator' ? 'coordinator' : 'manager' // coordinator: owner, 2026-12-30
   set({ ready: true, staff: { branch: data.branch, name: data.name ?? '', email: user.email ?? '', role } })
   await readStaffConfig() // the whole settings rows: the delivery companies and each role's rights
   if (role === 'manager') void seedConfig(data.branch) // the first manager sign-in puts this device's branch settings and offers in the database
@@ -220,7 +220,7 @@ export async function biz(o: Order, action: 'send' | 'cancel' | 'status'): Promi
 }
 /* Staff accounts (owner, 2026-12-30; supabase/functions/staff-admin): a manager lists a branch's staff and adds a
  * login. The password typed in the form goes to the server once and is kept nowhere here. */
-export type StaffAccount = { name: string; email: string; role: 'barista' | 'supervisor' | 'manager'; me?: boolean }
+export type StaffAccount = { name: string; email: string; role: 'barista' | 'supervisor' | 'coordinator' | 'manager'; me?: boolean }
 export type StaffAdminResult = { ok: boolean; reason?: string; staff?: StaffAccount[] | StaffAccount }
 export async function staffAdmin(body: { action: 'list'; branch: string | null } | { action: 'add'; branch: string | null; name: string; email: string; password: string; role: StaffAccount['role'] }): Promise<StaffAdminResult> {
   const sb = backendOn ? await getClient() : null

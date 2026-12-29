@@ -602,11 +602,12 @@ const S = {
   navWaLog: ['WhatsApp log', 'سجل واتساب', 'تۆماری واتسئاپ'],
   navStockLog: ['Stock log', 'سجل المخزون', 'تۆماری کۆگا'],
   rolesTitle: ['Roles', 'الأدوار', 'ڕۆڵەکان'],
-  rolesSub: ['What supervisors and baristas of {branch} may do. A manager can do everything.', 'ما يُسمح به لمشرفي وباريستا {branch}. المدير يستطيع كل شيء.', 'ئەوەی سەرپەرشتیار و باریستاکانی {branch} دەتوانن بیکەن. بەڕێوەبەر هەموو شتێک دەتوانێت.'],
+  rolesSub: ['What coordinators, supervisors and baristas of {branch} may do. A manager can do everything.', 'ما يُسمح به لمنسّقي ومشرفي وباريستا {branch}. المدير يستطيع كل شيء.', 'ئەوەی ڕێکخەر و سەرپەرشتیار و باریستاکانی {branch} دەتوانن بیکەن. بەڕێوەبەر هەموو شتێک دەتوانێت.'],
   roleSupervisor: ['Supervisor', 'مشرف', 'سەرپەرشتیار'],
   roleBarista: ['Barista', 'باريستا', 'باریستا'],
   // staff accounts (2026-12-30)
   roleManager: ['Manager', 'مدير', 'بەڕێوەبەر'],
+  roleCoordinator: ['Coordinator', 'منسّق', 'ڕێکخەر'],
   staffTitle: ['Staff accounts', 'حسابات الموظفين', 'هەژماری کارمەندان'],
   staffSub: ['Who can sign in to this dashboard for {branch}.', 'من يستطيع الدخول إلى هذه اللوحة لفرع {branch}.', 'ئەوانەی دەتوانن بۆ {branch} بچنە ناو ئەم داشبۆردە.'],
   staffYou: ['you', 'أنت', 'تۆ'],
