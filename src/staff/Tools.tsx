@@ -207,7 +207,7 @@ function Shops() {
 
 /* What the branch's baristas and supervisors may do besides the orders (owner, 2026-12-13). Saved as it is switched;
  * a dashboard that is open follows within a minute, and the database refuses what is switched off. */
-const ROLE_NAME: Record<StaffRole, SKey> = { supervisor: 'roleSupervisor', barista: 'roleBarista' }
+const ROLE_NAME: Record<StaffRole, SKey> = { coordinator: 'roleCoordinator', supervisor: 'roleSupervisor', barista: 'roleBarista' }
 const RIGHT_TEXT: Record<Right, [SKey, SKey]> = {
   cancel: ['rightCancel', 'rightCancelSub'], discount: ['rightDiscount', 'rightDiscountSub'], gift: ['rightGift', 'rightGiftSub'],
   stock: ['rightStock', 'rightStockSub'], prices: ['rightPrices', 'rightPricesSub'], menu: ['rightMenu', 'rightMenuSub'],
@@ -216,7 +216,7 @@ const RIGHT_TEXT: Record<Right, [SKey, SKey]> = {
 }
 /* Staff accounts (owner, 2026-12-30): a manager adds a login for their branch here instead of in Supabase. The
  * server makes the login and gives it its role together, and refuses anyone who is not a manager. */
-const ACCOUNT_ROLE: Record<StaffAccount['role'], SKey> = { manager: 'roleManager', supervisor: 'roleSupervisor', barista: 'roleBarista' }
+const ACCOUNT_ROLE: Record<StaffAccount['role'], SKey> = { manager: 'roleManager', coordinator: 'roleCoordinator', supervisor: 'roleSupervisor', barista: 'roleBarista' }
 const ADD_ERR: Record<string, SKey> = { name: 'staffErrName', email: 'staffErrEmail', password: 'staffErrPassword', exists: 'staffErrExists', not_manager: 'staffErrManager', other_branch: 'staffErrManager' }
 function StaffAccounts() {
   const s = useS()
@@ -266,6 +266,7 @@ function StaffAccounts() {
           <select value={d.all && everyBranch ? 'all' : d.role} onChange={(e) => setD(e.target.value === 'all' ? { ...d, all: true, role: 'manager' } : { ...d, all: false, role: e.target.value as StaffAccount['role'] })}>
             <option value="barista">{s('roleBarista')}</option>
             <option value="supervisor">{s('roleSupervisor')}</option>
+            <option value="coordinator">{s('roleCoordinator')}</option>
             <option value="manager">{s('staffManagerOf', { branch: branchName(data.branch) })}</option>
             {everyBranch && <option value="all">{s('staffManagerAll')}</option>}
           </select>

@@ -12,7 +12,7 @@
 // The password goes straight to the sign-in service: it is never stored, logged or sent back.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const ROLES = ['barista', 'supervisor', 'manager']
+const ROLES = ['barista', 'supervisor', 'coordinator', 'manager']
 const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
 const originOk = (o: string | null) => !allowed.length || (o !== null && allowed.includes(o))
 const cors = (o: string | null) => ({
