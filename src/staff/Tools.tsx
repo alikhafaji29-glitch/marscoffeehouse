@@ -228,6 +228,17 @@ function StaffAccounts() {
   const [d, setD] = useState({ name: '', email: '', password: '', role: 'barista' as StaffAccount['role'], all: false })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [sure, setSure] = useState('') // the account whose Delete was pressed once (owner, 2026-12-30: "add delete account option")
+  const remove = async (a: StaffAccount) => {
+    if (!a.id || busy) return
+    if (sure !== a.id) { setSure(a.id); return }
+    setBusy(true); setMsg(null)
+    const r = await staffAdmin({ action: 'remove', branch: data.branch, id: a.id })
+    setBusy(false); setSure('')
+    if (!r.ok) { setMsg({ ok: false, text: s(r.reason === 'not_manager' || r.reason === 'other_branch' ? 'staffErrManager' : 'staffErrDelete') }); return }
+    setList((l) => (l ?? []).filter((x) => x.id !== a.id))
+    setMsg({ ok: true, text: s('staffDeleted', { name: a.name || a.email }) })
+  }
   const branch = d.all && everyBranch ? null : data.branch
   useEffect(() => {
     if (!manager) return
@@ -251,9 +262,14 @@ function StaffAccounts() {
     <Card title={s('staffTitle')} sub={s('staffSub', { branch: branchName(data.branch) })}>
       <ol className="d-site-secs d-staff-list">
         {list === null ? <li className="fixed"><span className="d-hint">…</span></li> : list.map((a) => (
-          <li key={a.email} className="fixed">
+          <li key={a.id ?? a.email} className="fixed">
             <div><b>{a.name || a.email}{a.me ? ` (${s('staffYou')})` : ''}</b><small dir="ltr">{a.email}</small></div>
-            <span className="d-hint">{s(ACCOUNT_ROLE[a.role])}</span>
+            <span className="d-hint">{s(ACCOUNT_ROLE[a.role] ?? 'roleManager')}</span>
+            {!a.me && a.id && (
+              <button type="button" className={'d-btn text small danger' + (sure === a.id ? ' sure' : '')} disabled={busy} onBlur={() => setSure('')} onClick={() => void remove(a)}>
+                {sure === a.id ? s('deleteSure') : s('delete')}
+              </button>
+            )}
           </li>
         ))}
       </ol>
