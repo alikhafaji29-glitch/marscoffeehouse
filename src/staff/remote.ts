@@ -220,9 +220,9 @@ export async function biz(o: Order, action: 'send' | 'cancel' | 'status'): Promi
 }
 /* Staff accounts (owner, 2026-12-30; supabase/functions/staff-admin): a manager lists a branch's staff and adds a
  * login. The password typed in the form goes to the server once and is kept nowhere here. */
-export type StaffAccount = { name: string; email: string; role: 'barista' | 'supervisor' | 'coordinator' | 'manager'; me?: boolean }
+export type StaffAccount = { id?: string; name: string; email: string; role: 'barista' | 'supervisor' | 'coordinator' | 'manager'; me?: boolean }
 export type StaffAdminResult = { ok: boolean; reason?: string; staff?: StaffAccount[] | StaffAccount }
-export async function staffAdmin(body: { action: 'list'; branch: string | null } | { action: 'add'; branch: string | null; name: string; email: string; password: string; role: StaffAccount['role'] }): Promise<StaffAdminResult> {
+export async function staffAdmin(body: { action: 'list'; branch: string | null } | { action: 'remove'; branch: string | null; id: string } | { action: 'add'; branch: string | null; name: string; email: string; password: string; role: StaffAccount['role'] }): Promise<StaffAdminResult> {
   const sb = backendOn ? await getClient() : null
   if (!sb) return { ok: false, reason: 'no_backend' }
   const { data, error } = await sb.functions.invoke('staff-admin', { body })

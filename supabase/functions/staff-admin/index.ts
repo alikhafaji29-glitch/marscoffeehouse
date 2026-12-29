@@ -9,6 +9,10 @@
 //   list  { branch }                                  the staff of a branch: name, email, role
 //   add   { branch, name, email, password, role }     makes the login (confirmed at once) and its staff row together;
 //                                                      if the row cannot be written the login is removed again
+//   remove { branch, id }                              deletes a login of that branch for good (owner, 2026-12-30):
+//                                                      it is signed out everywhere and can never sign in again. Never
+//                                                      the caller's own. Orders it placed as a customer are kept,
+//                                                      marked as a deleted account's (an order must have an owner).
 // The password goes straight to the sign-in service: it is never stored, logged or sent back.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -31,7 +35,7 @@ Deno.serve(async (req) => {
 
   const auth = req.headers.get('authorization') ?? ''
   if (!auth.startsWith('Bearer ')) return json(401, { ok: false, reason: 'not_signed_in' })
-  let body: { action?: string; branch?: string | null; name?: string; email?: string; password?: string; role?: string }
+  let body: { action?: string; id?: string; branch?: string | null; name?: string; email?: string; password?: string; role?: string }
   try { body = await req.json() } catch { return json(400, { ok: false, reason: 'bad_request' }) }
 
   // who is asking, read as the caller so the database's row rules apply
@@ -57,7 +61,25 @@ Deno.serve(async (req) => {
     if (error) return json(200, { ok: false, reason: 'failed' })
     const { data: all } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 })
     const mail = new Map((all?.users ?? []).map((x) => [x.id, x.email ?? '']))
-    return json(200, { ok: true, staff: (rows ?? []).map((r) => ({ name: r.name ?? '', role: r.role, email: mail.get(r.user_id) ?? '', me: r.user_id === u.user!.id })) })
+    return json(200, { ok: true, staff: (rows ?? []).map((r) => ({ id: r.user_id, name: r.name ?? '', role: r.role, email: mail.get(r.user_id) ?? '', me: r.user_id === u.user!.id })) })
+  }
+
+  if (body.action === 'remove') {
+    const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id.toLowerCase() : ''
+    if (!id) return json(400, { ok: false, reason: 'bad_request' })
+    if (id === u.user.id) return json(200, { ok: false, reason: 'self' })
+    // only a login that is staff of the branch asked for: never a customer's, never another branch's
+    const { data: target } = await admin.from('staff').select('user_id,branch,role').eq('user_id', id).maybeSingle()
+    if (!target || (target.branch ?? null) !== branch) return json(200, { ok: false, reason: 'not_found' })
+    // deleting a login deletes the orders it placed as a customer, so they are handed to a label first
+    const label = `deleted-account:${id}`
+    const { error: e1 } = await admin.from('orders').update({ customer_id: null, clerk_id: label }).eq('customer_id', id).is('clerk_id', null)
+    const { error: e2 } = e1 ? { error: e1 } : await admin.from('orders').update({ customer_id: null }).eq('customer_id', id)
+    if (e1 || e2) { console.warn('[staff-admin] orders not kept:', (e1 ?? e2)?.code); return json(200, { ok: false, reason: 'failed' }) }
+    const { error: delErr } = await admin.auth.admin.deleteUser(id)
+    if (delErr) { console.warn('[staff-admin] login not deleted:', delErr.status, delErr.code); return json(200, { ok: false, reason: 'failed' }) }
+    console.log(`[staff-admin] ${target.role} ${id} of ${branch ?? 'all branches'} deleted by ${u.user.id}`)
+    return json(200, { ok: true })
   }
 
   if (body.action !== 'add') return json(400, { ok: false, reason: 'bad_request' })
@@ -90,5 +112,5 @@ Deno.serve(async (req) => {
     return json(200, { ok: false, reason: 'failed' })
   }
   console.log(`[staff-admin] ${role} added to ${branch ?? 'all branches'} by ${u.user.id}`)
-  return json(200, { ok: true, staff: { name, role, email, me: false } })
+  return json(200, { ok: true, staff: { id: made.user.id, name, role, email, me: false } })
 })
